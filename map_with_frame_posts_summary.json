@@ -1,0 +1,9 @@
+{
+ "variant": "with_frame_posts",
+ "counts": {
+  "collision": 63405,
+  "actuator": 23836
+ },
+ "seconds": 411.4,
+ "csv": "/Users/macbookpro/Downloads/FiveAxis-Slicer/workspace_map/map_with_frame_posts.csv"
+}
