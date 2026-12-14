@@ -128,6 +128,41 @@ endsolid collinear
             with self.assertRaisesRegex(ValueError, 'magassága 0 mm'):
                 load_stl(filename)
 
+    @staticmethod
+    def _box_with(extra_vertices, extra_faces):
+        box = trimesh.creation.box(extents=(10.0, 10.0, 10.0))
+        vertices = np.vstack([box.vertices, extra_vertices])
+        return trimesh.Trimesh(vertices=vertices, faces=np.vstack([box.faces, extra_faces]),
+                               process=False), len(box.vertices)
+
+    def test_reversed_duplicate_fin_cancels_and_keeps_the_surface_closed(self):
+        # A zero-thickness fin on a box edge: one triangle and its reversed copy (as in
+        # "definy test snakes.stl"). Keeping one of them would open the surface.
+        corner = trimesh.creation.box(extents=(10.0, 10.0, 10.0)).vertices
+        a, b = (int(np.flatnonzero((corner == p).all(axis=1))[0])
+                for p in ([5.0, 5.0, -5.0], [5.0, 5.0, 5.0]))
+        tip = len(corner)
+        mesh, _ = self._box_with([[8.0, 8.0, 0.0]], [[a, b, tip], [b, a, tip]])
+        with tempfile.TemporaryDirectory() as temp:
+            filename = Path(temp) / 'fin.stl'
+            filename.write_bytes(mesh.export(file_type='stl'))
+            imported = load_stl(filename)
+        self.assertEqual(len(imported.faces), 12)
+        self.assertEqual(len(imported.vertices), 8)       # the fin tip is gone too
+        self.assertTrue(imported.is_watertight)
+        self.assertAlmostEqual(imported.volume, 1000.0)
+
+    def test_same_winding_duplicate_keeps_one_face(self):
+        box = trimesh.creation.box(extents=(10.0, 10.0, 10.0))
+        mesh, _ = self._box_with(np.zeros((0, 3)), box.faces[:1])
+        with tempfile.TemporaryDirectory() as temp:
+            filename = Path(temp) / 'twice.stl'
+            filename.write_bytes(mesh.export(file_type='stl'))
+            imported = load_stl(filename)
+        self.assertEqual(len(imported.faces), 12)
+        self.assertTrue(imported.is_watertight)
+        self.assertAlmostEqual(imported.volume, 1000.0)
+
 
 CHILD_CASES = ('StlImportRegression',)
 

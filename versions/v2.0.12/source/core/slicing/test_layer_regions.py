@@ -582,6 +582,8 @@ class RegionTests(unittest.TestCase):
                                    ('transitions_bad', 1, 'TRANSITION'),
                                    ('stability_min_mm', -1.0, 'UNSTABLE')):
             self.assertEqual(rs.verdict({**good, key: value}, 1000.0), [reason])
+        # A surface that does not close has no volume: unknown, not a coverage failure.
+        self.assertEqual(rs.verdict(good, None), [rs.VOLUME_UNKNOWN])
 
 
 class StrategyKnowledgeTests(unittest.TestCase):

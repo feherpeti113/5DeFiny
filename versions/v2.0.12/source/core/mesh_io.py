@@ -92,9 +92,34 @@ def load_stl(path):
             'ZERO_AREA_ONLY', 'Az STL fájl csak nulla területű háromszögeket tartalmaz.')
     vertices, indices = unique_rows(triangles[usable].reshape(-1, 3))
     faces = indices.reshape(-1, 3)
-    unique_faces = first_rows(np.sort(faces, axis=1))
+    kept = _kept_faces(faces)
+    if not len(kept):
+        raise ModelGeometryError(
+            'EMPTY_MESH', 'Az STL háromszögei páronként kioltják egymást; nem marad felület.')
+    faces = faces[kept]
+    used = np.unique(faces)
+    if len(used) < len(vertices):                   # only after cancelled fins
+        vertices, faces = vertices[used], np.searchsorted(used, faces)
     if np.ptp(vertices[:, 2]) <= 0.0:
         raise ModelGeometryError(
             'ZERO_HEIGHT', 'Az STL magassága 0 mm; nem lehet térbeli rétegekre szeletelni.')
-    mesh = trimesh.Trimesh(vertices=vertices, faces=faces[np.sort(unique_faces)], process=False)
+    mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
     return normalize_mesh_to_bed(mesh)
+
+
+def _kept_faces(faces):
+    """Indices (ascending) of the faces to keep from the triangles over the same three vertices.
+
+    Copies with the same winding are one face: the first one stays, as before. A face and its
+    reversed copy (a zero-thickness fin) cancel: together they enclose nothing, and keeping only
+    one of them would leave a hole in a closed surface. Of a group the surplus winding stays, as
+    one face at the first place of that winding; a group whose windings balance stays out."""
+    ordered = np.sort(faces, axis=1)
+    _, group = unique_rows(ordered)
+    # Winding against the sorted order: +1 for an even permutation of it, -1 for an odd one.
+    a, b, c = faces.T
+    sign = np.where((a < b).astype(int) + (b < c).astype(int) + (c < a).astype(int) == 2, 1, -1)
+    net = np.zeros(group.max() + 1, dtype=np.intp)
+    np.add.at(net, group, sign)
+    candidate = np.flatnonzero(np.sign(net[group]) == sign)
+    return np.sort(candidate[first_rows(group[candidate, None])])

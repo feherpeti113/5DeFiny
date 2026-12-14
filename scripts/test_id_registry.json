@@ -2013,6 +2013,8 @@
     "test_stl_import_regression.StlImportRegression.test_multiple_solid_stl_import_is_combined",
     "test_stl_import_regression.StlImportRegression.test_nonfinite_binary_coordinates_are_rejected_before_mesh_processing",
     "test_stl_import_regression.StlImportRegression.test_partial_ascii_input_is_rejected_even_after_a_valid_solid",
+    "test_stl_import_regression.StlImportRegression.test_reversed_duplicate_fin_cancels_and_keeps_the_surface_closed",
+    "test_stl_import_regression.StlImportRegression.test_same_winding_duplicate_keeps_one_face",
     "test_stl_import_regression.StlImportRegression.test_surface_without_z_height_is_rejected",
     "test_stl_import_regression.StlImportRegression.test_wrong_format_is_explained"
    ]
@@ -4233,6 +4235,17 @@
    ],
    "reason": "versions/v2.0.12/source/core/ui/test_main_window_contour_repair.py (2): the summary line of the layers counts repairs and unresolved layers, adds no colour or mark; the single plane equals the layer",
    "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/GEOMETRY-REPAIR-03_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
+  },
+  {
+   "task": "MESH-FIN-01",
+   "scope": "child:tests/test_stl_import_regression.py",
+   "kind": "add",
+   "ids": [
+    "test_stl_import_regression.StlImportRegression.test_reversed_duplicate_fin_cancels_and_keeps_the_surface_closed",
+    "test_stl_import_regression.StlImportRegression.test_same_winding_duplicate_keeps_one_face"
+   ],
+   "reason": "tests/test_stl_import_regression.py (2): load_stl drops a triangle together with its reversed copy (zero-thickness fin) so the surface stays closed; same-winding copies still keep one face",
+   "reviewed": "PENDING: written by MESH-FIN-01; ids = post-edit discovery; user review before any checkpoint"
   }
  ],
  "pending_decisions": [],
