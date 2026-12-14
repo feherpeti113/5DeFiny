@@ -3993,7 +3993,7 @@
     "test_section_corrections.ActiveSectionCorrectionsTests.test_active_section_corrections"
    ],
    "reason": "child-protocol wrapper of tests/test_section_corrections.py (section corrections; active source)",
-   "reviewed": "PENDING: written by ADAPT-01.1/01.2; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.1/01.2; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01",
@@ -4021,7 +4021,7 @@
     "test_section_corrections.UnitedSequenceTests.test_only_the_robust_mode_unites"
    ],
    "reason": "versions/v2.0.12/source/core/slicing/test_section_corrections.py (19): small self-overlaps united only within area, extent and topology limits, thin gaps / holes / separate contours kept, coplanar layers cut inside their planned boundaries, library defaults off and unchanged",
-   "reviewed": "PENDING: written by ADAPT-01.1/01.2; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.1/01.2; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01",
@@ -4032,7 +4032,7 @@
     "test_main_window_geometry_mode.GeometryModeWindowTest.test_section_corrections_are_automatic_and_only_in_the_log"
    ],
    "reason": "the section corrections are automatic: no control, no mark, evidence only in the log; files saved with the former settings still load",
-   "reviewed": "PENDING: written by ADAPT-01.1/01.2; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.1/01.2; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.4",
@@ -4042,7 +4042,7 @@
     "test_contour_graph.ActiveContourGraphTests.test_active_contour_graph"
    ],
    "reason": "child-protocol wrapper of tests/test_contour_graph.py (rebuilt contour graph; active source)",
-   "reviewed": "PENDING: written by ADAPT-01.4; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.4_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.4; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.4",
@@ -4063,7 +4063,7 @@
     "test_contour_graph.RefusalTests.test_solids_that_touch_at_an_edge_only"
    ],
    "reason": "versions/v2.0.12/source/core/slicing/test_contour_graph.py (12): sections that cannot be chained are closed again from the mesh only if every region is covered 0 times or once; holes, islands, thin gaps kept; overlap, inverted, open and point contact refused",
-   "reviewed": "PENDING: written by ADAPT-01.4; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.4_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.4; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.5",
@@ -4073,7 +4073,7 @@
     "test_section_service.ActiveSectionServiceTests.test_active_section_service"
    ],
    "reason": "child-protocol wrapper of tests/test_section_service.py (shared section service; active source)",
-   "reviewed": "PENDING: written by ADAPT-01.5; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.5_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.5; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.5",
@@ -4100,7 +4100,7 @@
     "test_section_service.StrandTests.test_the_cut_moves_off_a_face_inside_the_layer_only"
    ],
    "reason": "versions/v2.0.12/source/core/slicing/test_section_service.py (18): the same corrected section at every entry, each correction once, refused sections never a path or support, clean layers unchanged, no other cut without layer bounds, complete cache keys, no window needed",
-   "reviewed": "PENDING: written by ADAPT-01.5; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.5_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.5; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.5",
@@ -4110,7 +4110,7 @@
     "test_main_window_geometry_mode.GeometryModeWindowTest.test_the_single_plane_is_corrected_at_the_requested_plane_only"
    ],
    "reason": "the single plane view is corrected at the requested plane only; evidence only in the log",
-   "reviewed": "PENDING: written by ADAPT-01.5; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.5_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.5; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.6",
@@ -4120,7 +4120,7 @@
     "test_section_worker.ActiveSectionWorkerTests.test_active_section_worker"
    ],
    "reason": "child-protocol wrapper of tests/test_section_worker.py (section worker process; active source)",
-   "reviewed": "PENDING: written by ADAPT-01.6; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.6_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.6; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.6",
@@ -4143,7 +4143,7 @@
     "test_section_worker.WorkerTests.test_the_process_ends_with_the_one_that_asks"
    ],
    "reason": "versions/v2.0.12/source/core/slicing/test_section_worker.py (14): the worker process gives bitwise the sections of the service, is stopped, replaced and never left behind; interruptions are never cached; the faster exact predicates equal plain fractions; one repeated analysis for equal input only",
-   "reviewed": "PENDING: written by ADAPT-01.6; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.6_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.6; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "ADAPT-01.6",
@@ -4169,7 +4169,7 @@
     "test_main_window_section_jobs.ProcessTest.test_same_section_one_process_and_no_process_left"
    ],
    "reason": "versions/v2.0.12/source/core/ui/test_main_window_section_jobs.py (17): only the newest single plane is shown, late results and errors are dropped, cached hits, failure and retry, model / size / rule changes, export and close while pending, one job at a time",
-   "reviewed": "PENDING: written by ADAPT-01.6; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/ADAPT-01.6_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by ADAPT-01.6; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "GEOMETRY-REPAIR-03",
@@ -4179,7 +4179,7 @@
     "test_local_repair.ActiveLocalRepairTests.test_active_local_repair"
    ],
    "reason": "child-protocol wrapper of tests/test_local_repair.py (local contour repair; active source)",
-   "reviewed": "PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/GEOMETRY-REPAIR-03_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "GEOMETRY-REPAIR-03",
@@ -4221,7 +4221,7 @@
     "test_local_repair.ServiceTests.test_valid_sections_are_not_touched"
    ],
    "reason": "versions/v2.0.12/source/core/slicing/test_local_repair.py (33): folds of one contour are cut out within both inclusive limits; slits, bridges, contacts, bodies and second readings are refused; proven orientation; service order, cache keys, worker, pair take-back and counts",
-   "reviewed": "PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/GEOMETRY-REPAIR-03_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
   },
   {
    "task": "GEOMETRY-REPAIR-03",
@@ -4232,7 +4232,7 @@
     "test_main_window_contour_repair.ContourRepairWindowTest.test_the_summary_counts_repairs_and_what_is_left"
    ],
    "reason": "versions/v2.0.12/source/core/ui/test_main_window_contour_repair.py (2): the summary line of the layers counts repairs and unresolved layers, adds no colour or mark; the single plane equals the layer",
-   "reviewed": "PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
+   "reviewed": "APPROVED: owner approval in chat, 2026-12-14 (\"jováhaggyom\", in answer to the open list of 14 PENDING registry entries; base commit d145e486); evidence: docs/reports/GEOMETRY-REPAIR-03_REPORT.md, headless_results/geometry_repair_03/tests/ and tests.gui.txt (targeted runs, full regression not run, registry ac088876); was: PENDING: written by GEOMETRY-REPAIR-03; ids = post-edit discovery; user review before any checkpoint"
   }
  ],
  "pending_decisions": [],
