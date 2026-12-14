@@ -1,0 +1,372 @@
+{
+  "format": "fiveaxis-travel-population",
+  "version": 1,
+  "problem": {
+    "name": "P1_hidden_interior",
+    "start_q": [
+      30,
+      200,
+      20,
+      8,
+      14
+    ],
+    "goal_q": [
+      390,
+      200,
+      8,
+      20,
+      14
+    ],
+    "start_q_hex": [
+      "0x1.e000000000000p+4",
+      "0x1.9000000000000p+7",
+      "0x1.4000000000000p+4",
+      "0x1.0000000000000p+3",
+      "0x1.c000000000000p+3"
+    ],
+    "goal_q_hex": [
+      "0x1.8600000000000p+8",
+      "0x1.9000000000000p+7",
+      "0x1.0000000000000p+3",
+      "0x1.4000000000000p+4",
+      "0x1.c000000000000p+3"
+    ],
+    "context": {
+      "kind": "TRAVEL",
+      "extrusion_mm": 0,
+      "rule": "JOINT_LINEAR_5D",
+      "clearance_mm": 0
+    },
+    "max_waypoints": 12,
+    "seeds": [
+      [
+        [
+          30,
+          200,
+          50,
+          38,
+          44
+        ],
+        [
+          390,
+          200,
+          38,
+          50,
+          44
+        ]
+      ],
+      [
+        [
+          30,
+          200,
+          35,
+          23,
+          29
+        ],
+        [
+          390,
+          200,
+          23,
+          35,
+          29
+        ]
+      ]
+    ],
+    "description": "TASK-02.7.6B hidden_interior_clearance ends"
+  },
+  "identity": {
+    "payload": {
+      "evolve_version": "EVOLVE_02A_V1",
+      "machine_profile": "config-v1.2",
+      "machine_fingerprint": "c69fab729cff2435e904",
+      "config_sha256": "2247aacd4b59210a68333be5b112c18a85ea48d57a5b800566cf5be8aab5c668",
+      "registry_fingerprint": "geo-411b05127389ebe51fac",
+      "method": "MOTION_5D_V1+GEOM_BOUND_5D_V1",
+      "engine_sha256": "36a68016ac2c15dcaa1702ce0e1a0db37fa73a675d1cf870d38098a7a5cc263f",
+      "evaluator_settings": {
+        "initial_intervals": 4,
+        "min_du": 0.00000762939453125,
+        "max_samples": 400,
+        "worst_precision_mm": 0.01,
+        "pieces": 256,
+        "sep_pieces": 8,
+        "sep_trigger": 0.0625,
+        "act_margin_mm": 1e-9,
+        "pose_endpoint_tol_mm": 1e-9,
+        "strict_missing_geometry": false
+      },
+      "limits": {
+        "actuator_mm": [
+          7,
+          300
+        ],
+        "workspace_x": [
+          0,
+          420
+        ],
+        "workspace_y": [
+          0,
+          420
+        ],
+        "max_tilt_deg": 30
+      },
+      "numeric": {
+        "clearance_tolerance_mm": 0.000001,
+        "touch_mm": 1e-9,
+        "eval_margin_mm": 1e-9,
+        "F1": "libm ≤ 1e-15 (assumed)",
+        "F2": "EVAL_MARGIN 1e-9 mm (assumed)"
+      },
+      "rule": "JOINT_LINEAR_5D",
+      "clearance_mm": 0,
+      "rel_metric": "NOZZLE_TIP_IN_PLATE_FRAME_POLYLINE_64",
+      "objective_sha256": "8c76cdd046bb204600c906b505ae1b182a0939e2094c9f84ab83bdc453380da2"
+    },
+    "identity_sha256": "2f3b49e57c4edb2743d33415bba0c218ba1b4276f916e2682cb86b1145343abe"
+  },
+  "generation": 1,
+  "candidates": [
+    {
+      "candidate_id": "pc-95341380f558b9fafa0f1206",
+      "start_q": [
+        30,
+        200,
+        20,
+        8,
+        14
+      ],
+      "goal_q": [
+        390,
+        200,
+        8,
+        20,
+        14
+      ],
+      "waypoints": [
+        [
+          30,
+          200,
+          35,
+          23,
+          29
+        ]
+      ],
+      "start_q_hex": [
+        "0x1.e000000000000p+4",
+        "0x1.9000000000000p+7",
+        "0x1.4000000000000p+4",
+        "0x1.0000000000000p+3",
+        "0x1.c000000000000p+3"
+      ],
+      "goal_q_hex": [
+        "0x1.8600000000000p+8",
+        "0x1.9000000000000p+7",
+        "0x1.0000000000000p+3",
+        "0x1.4000000000000p+4",
+        "0x1.c000000000000p+3"
+      ],
+      "waypoints_hex": [
+        [
+          "0x1.e000000000000p+4",
+          "0x1.9000000000000p+7",
+          "0x1.1800000000000p+5",
+          "0x1.7000000000000p+4",
+          "0x1.d000000000000p+4"
+        ]
+      ],
+      "context": {
+        "kind": "TRAVEL",
+        "extrusion_mm": 0,
+        "rule": "JOINT_LINEAR_5D",
+        "clearance_mm": 0
+      },
+      "identity_sha256": "2f3b49e57c4edb2743d33415bba0c218ba1b4276f916e2682cb86b1145343abe",
+      "origin": "population-import"
+    },
+    {
+      "candidate_id": "pc-6b65c9e25d515d3b86d8c288",
+      "start_q": [
+        30,
+        200,
+        20,
+        8,
+        14
+      ],
+      "goal_q": [
+        390,
+        200,
+        8,
+        20,
+        14
+      ],
+      "waypoints": [
+        [
+          30.898,
+          202.537,
+          34.73,
+          23.709,
+          29.592
+        ]
+      ],
+      "start_q_hex": [
+        "0x1.e000000000000p+4",
+        "0x1.9000000000000p+7",
+        "0x1.4000000000000p+4",
+        "0x1.0000000000000p+3",
+        "0x1.c000000000000p+3"
+      ],
+      "goal_q_hex": [
+        "0x1.8600000000000p+8",
+        "0x1.9000000000000p+7",
+        "0x1.0000000000000p+3",
+        "0x1.4000000000000p+4",
+        "0x1.c000000000000p+3"
+      ],
+      "waypoints_hex": [
+        [
+          "0x1.ee5e353f7ced9p+4",
+          "0x1.9512f1a9fbe77p+7",
+          "0x1.15d70a3d70a3dp+5",
+          "0x1.7b5810624dd2fp+4",
+          "0x1.d978d4fdf3b64p+4"
+        ]
+      ],
+      "context": {
+        "kind": "TRAVEL",
+        "extrusion_mm": 0,
+        "rule": "JOINT_LINEAR_5D",
+        "clearance_mm": 0
+      },
+      "identity_sha256": "2f3b49e57c4edb2743d33415bba0c218ba1b4276f916e2682cb86b1145343abe",
+      "origin": "perturb@g1i7"
+    },
+    {
+      "candidate_id": "pc-fcc4ef60132392b4a0f391dc",
+      "start_q": [
+        30,
+        200,
+        20,
+        8,
+        14
+      ],
+      "goal_q": [
+        390,
+        200,
+        8,
+        20,
+        14
+      ],
+      "waypoints": [
+        [
+          48.121,
+          183.49,
+          37.1,
+          30.211,
+          33.593
+        ]
+      ],
+      "start_q_hex": [
+        "0x1.e000000000000p+4",
+        "0x1.9000000000000p+7",
+        "0x1.4000000000000p+4",
+        "0x1.0000000000000p+3",
+        "0x1.c000000000000p+3"
+      ],
+      "goal_q_hex": [
+        "0x1.8600000000000p+8",
+        "0x1.9000000000000p+7",
+        "0x1.0000000000000p+3",
+        "0x1.4000000000000p+4",
+        "0x1.c000000000000p+3"
+      ],
+      "waypoints_hex": [
+        [
+          "0x1.80f7ced916873p+5",
+          "0x1.6efae147ae148p+7",
+          "0x1.28ccccccccccdp+5",
+          "0x1.e3604189374bcp+4",
+          "0x1.0cbe76c8b4396p+5"
+        ]
+      ],
+      "context": {
+        "kind": "TRAVEL",
+        "extrusion_mm": 0,
+        "rule": "JOINT_LINEAR_5D",
+        "clearance_mm": 0
+      },
+      "identity_sha256": "2f3b49e57c4edb2743d33415bba0c218ba1b4276f916e2682cb86b1145343abe",
+      "origin": "perturb@g1i4"
+    },
+    {
+      "candidate_id": "pc-e414e60339b97704bfdcd9b6",
+      "start_q": [
+        30,
+        200,
+        20,
+        8,
+        14
+      ],
+      "goal_q": [
+        390,
+        200,
+        8,
+        20,
+        14
+      ],
+      "waypoints": [
+        [
+          30,
+          200,
+          35,
+          23,
+          29
+        ],
+        [
+          390,
+          200,
+          23,
+          35,
+          29
+        ]
+      ],
+      "start_q_hex": [
+        "0x1.e000000000000p+4",
+        "0x1.9000000000000p+7",
+        "0x1.4000000000000p+4",
+        "0x1.0000000000000p+3",
+        "0x1.c000000000000p+3"
+      ],
+      "goal_q_hex": [
+        "0x1.8600000000000p+8",
+        "0x1.9000000000000p+7",
+        "0x1.0000000000000p+3",
+        "0x1.4000000000000p+4",
+        "0x1.c000000000000p+3"
+      ],
+      "waypoints_hex": [
+        [
+          "0x1.e000000000000p+4",
+          "0x1.9000000000000p+7",
+          "0x1.1800000000000p+5",
+          "0x1.7000000000000p+4",
+          "0x1.d000000000000p+4"
+        ],
+        [
+          "0x1.8600000000000p+8",
+          "0x1.9000000000000p+7",
+          "0x1.7000000000000p+4",
+          "0x1.1800000000000p+5",
+          "0x1.d000000000000p+4"
+        ]
+      ],
+      "context": {
+        "kind": "TRAVEL",
+        "extrusion_mm": 0,
+        "rule": "JOINT_LINEAR_5D",
+        "clearance_mm": 0
+      },
+      "identity_sha256": "2f3b49e57c4edb2743d33415bba0c218ba1b4276f916e2682cb86b1145343abe",
+      "origin": "seed:1"
+    }
+  ]
+}

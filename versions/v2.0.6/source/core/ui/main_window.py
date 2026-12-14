@@ -1,0 +1,894 @@
+"""Interactive 3D view of the TriPointBed and fixed-level cup head."""
+import csv
+from bisect import bisect_right
+from pathlib import Path
+import time
+import numpy as np
+from PySide6.QtCore import Qt, QTimer, QThread
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+    QHBoxLayout, QLabel,
+    QMainWindow, QPushButton, QSlider, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget, QHeaderView, QMessageBox, QFormLayout, QScrollArea,
+    QSizePolicy, QProgressBar)
+from core.machine import MachineSimulator
+from core.machine.path_follower import ToolpathFollower
+from core.ui.model_jobs import ModelJob
+from core.ui.optimization_dialog import OptimizationDialog
+from core.slicer import generate_planar_segments, normalize_mesh_to_bed
+
+
+try:
+    from core.ui.viewport_gl import MachineViewer
+except ImportError:
+    # Headless test sessions use the cached Matplotlib fallback.
+    from core.ui.viewport import MachineViewer
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, runtime_log=None):
+        super().__init__()
+        self.setWindowTitle('FiveAxis Slicer v2.0.6 — gépszimulátor')
+        self.resize(1120, 720)
+        self.runtime_log = runtime_log
+        self.setAcceptDrops(True)
+        self.machine = MachineSimulator()
+        self.mesh = None
+        self.segments = []
+        self._job_thread = None
+        self._job_worker = None
+        self._job_kind = None
+        self.follower = ToolpathFollower()
+        self.csv_frames = []
+        self.csv_index = 0
+        self.csv_source = ''
+        self.csv_started_at = None
+        self.csv_timeline = []
+        self.path_timer = QTimer(self)
+        self.path_timer.setInterval(50)
+        self.path_timer.timeout.connect(self.advance_path)
+        self.csv_timer = QTimer(self)
+        self.csv_timer.setInterval(50)
+        self.csv_timer.timeout.connect(self.advance_csv)
+        self.render_timer = QTimer(self)
+        self.render_timer.setInterval(33)  # target 30 FPS, independent of simulation
+        self.render_timer.timeout.connect(self.render_pending)
+        self._render_pending = True
+        self._render_busy = False
+        self._last_perf_label = 0.0
+        self.follow_world_xy = None
+        self.desired_world_position = None
+        self.desired_orientation = None
+        self.position_error_mm = None
+        self.tracking_valid = None
+        self.follow_nozzle_z = 0.0
+        self.follow_bed_tilt_deg = 0.0
+        self.follow_orientation_fallback = False
+        self._syncing_axes = False
+        root = QWidget(); self.setCentralWidget(root)
+        layout = QHBoxLayout(root)
+        self.main_layout = layout
+        layout.setContentsMargins(0, 0, 0, 0)
+        controls = QVBoxLayout()
+        controls.addWidget(self._label('<h2>206 gépmodell</h2>'))
+        controls.addWidget(self._label('TriPointBed + InvertedCupHead — CoreXY híd rejtve'))
+        self.import_button = QPushButton('STL importálása')
+        self.import_button.clicked.connect(self.import_stl)
+        controls.addWidget(self.import_button)
+        scale_row = QHBoxLayout()
+        scale_row.addWidget(self._label('STL méret'))
+        self.mesh_scale = self._spin(.01, 10.0, 1.0, .01)
+        self.mesh_scale.setSuffix(' ×')
+        self.mesh_scale.valueChanged.connect(self.update_scene)
+        scale_row.addWidget(self.mesh_scale)
+        self.mesh_scale_slider = QSlider(Qt.Horizontal)
+        self.mesh_scale_slider.setRange(1, 1000)
+        self.mesh_scale_slider.setValue(100)
+        self.mesh_scale_slider.valueChanged.connect(
+            lambda value: self.mesh_scale.setValue(value / 100.0))
+        scale_row.addWidget(self.mesh_scale_slider)
+        controls.addLayout(scale_row)
+        slicer_form = QFormLayout()
+        self.layer_height = self._spin(.05, 5.0, .25, .05)
+        self.infill = self._spin(0.0, 100.0, 20.0, 5.0)
+        self.layer_height.setDecimals(6)
+        self.infill.setDecimals(6)
+        self.infill.setSuffix(' %')
+        self.infill_angle = self._spin(0.0, 180.0, 0.0, 5.0)
+        self.infill_angle.setDecimals(6)
+        self.infill_angle.setSuffix(' °')
+        slicer_form.addRow(self._label('Rétegmagasság'), self.layer_height)
+        slicer_form.addRow(self._label('Infill'), self.infill)
+        slicer_form.addRow(self._label('Infill szög'), self.infill_angle)
+        controls.addLayout(slicer_form)
+        self.slice_button = QPushButton('STL szeletelése')
+        self.slice_button.clicked.connect(self.generate_toolpath)
+        controls.addWidget(self.slice_button)
+        self.optimize_button = QPushButton('Generációs optimalizálás')
+        self.optimize_button.clicked.connect(self.optimize_toolpath)
+        controls.addWidget(self.optimize_button)
+        view_row = QHBoxLayout()
+        view_row.addWidget(self._label('3D nézet'))
+        self.view_selector = QComboBox()
+        self.view_selector.addItems(['Munkatér', 'Fej közelről', 'Teljes gép'])
+        self.view_selector.setCurrentText('Teljes gép')
+        view_row.addWidget(self.view_selector)
+        controls.addLayout(view_row)
+        render_row = QHBoxLayout()
+        self.lightweight_toggle = QCheckBox('Könnyített mód')
+        self.lightweight_toggle.setChecked(True)
+        render_row.addWidget(self.lightweight_toggle)
+        self.render_mode_selector = QComboBox()
+        self.render_mode_selector.addItems([
+            'Gyors megjelenítés', 'Részletes megjelenítés'])
+        render_row.addWidget(self.render_mode_selector)
+        self.profile_toggle = QCheckBox('Teljesítményprofil')
+        self.profile_toggle.setChecked(False)
+        render_row.addWidget(self.profile_toggle)
+        controls.addLayout(render_row)
+        follow_row = QHBoxLayout()
+        self.start_button = QPushButton('Start')
+        self.start_button.clicked.connect(self.start_path)
+        self.pause_button = QPushButton('Pause')
+        self.pause_button.clicked.connect(self.pause_path)
+        self.stop_button = QPushButton('Stop')
+        self.stop_button.clicked.connect(self.stop_path)
+        follow_row.addWidget(self.start_button)
+        follow_row.addWidget(self.pause_button)
+        follow_row.addWidget(self.stop_button)
+        controls.addLayout(follow_row)
+        speed_row = QHBoxLayout()
+        speed_row.addWidget(self._label('Pályasebesség'))
+        self.path_speed = self._spin(1, 50, 5, 1)
+        self.path_speed.setSuffix(' pont/tick')
+        self.path_speed_slider = QSlider(Qt.Horizontal)
+        self.path_speed_slider.setRange(1, 50)
+        self.path_speed_slider.setValue(5)
+        self.path_speed_slider.valueChanged.connect(
+            lambda value: self.path_speed.setValue(value))
+        self.path_speed.valueChanged.connect(
+            lambda value: self.path_speed_slider.setValue(round(value)))
+        speed_row.addWidget(self.path_speed)
+        speed_row.addWidget(self.path_speed_slider)
+        controls.addLayout(speed_row)
+        self.path_status = QLabel('Nincs szeletelt kontúrpálya.')
+        self.path_status.setWordWrap(True)
+        controls.addWidget(self.path_status)
+        self.model_progress = QProgressBar()
+        self.model_progress.setRange(0, 0)
+        self.model_progress.setTextVisible(False)
+        self.model_progress.hide()
+        controls.addWidget(self.model_progress)
+        self.target_status = QLabel('Célpozíció: —\nTényleges fúvóka: —\n3D pozícióhiba: —\nOrientáció: —\nGépállapot: —')
+        self.target_status.setWordWrap(True)
+        controls.addWidget(self.target_status)
+        self.fps_status = self._label('Render FPS: — | Utolsó render: — ms')
+        controls.addWidget(self.fps_status)
+        self.renderer_status = self._label('Megjelenítő: betöltés alatt…')
+        controls.addWidget(self.renderer_status)
+        self.x = self._spin(0, 40, 20); self.y = self._spin(0, 40, 20)
+        self.tilt_angle = self._spin(0, 45, 0, .5)
+        self.tilt_angle.setDecimals(6)
+        self.rotation_angle = self._spin(0, 360, 0, .5)
+        # The bed actuators are intentionally allowed a wider simulation
+        # range than the first prototype's +/-20 mm limit.  Real-machine
+        # limits still need to be configured separately before real-machine use.
+        self.bed_spins = [self._spin(0, 200, 0, .1) for _ in range(3)]
+        self.z_all = self._spin(0, 200, 0, .1)
+        self.axis_sliders = {}
+        self.axis_spins = {}
+        self.axis_table = QTableWidget(8, 3)
+        self.axis_table.setHorizontalHeaderLabels(['Tengely', 'Érték', 'Csúszka'])
+        self.axis_table.verticalHeader().setVisible(False)
+        self.axis_table.setMinimumHeight(315)
+        self.axis_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.axis_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.axis_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        controls.addWidget(self._label('Tengelyvezérlés — táblázatból vagy csúszkával'))
+        controls.addWidget(self.axis_table)
+        axis_specs = [
+            ('X', self.x, 0, 40), ('Y', self.y, 0, 40),
+            ('Z1', self.bed_spins[0], 0, 200),
+            ('Z2', self.bed_spins[1], 0, 200),
+            ('Z3', self.bed_spins[2], 0, 200),
+            ('Z ALL', self.z_all, 0, 200),
+            ('Dőlés', self.tilt_angle, 0, 45),
+            ('Forgás', self.rotation_angle, 0, 360),
+        ]
+        for row, (name, spin, low, high) in enumerate(axis_specs):
+            self._add_axis_row(row, name, spin, low, high)
+        update = QPushButton('Szimuláció frissítése'); update.clicked.connect(self.update_scene); controls.addWidget(update)
+        self.status = self._label(''); controls.addWidget(self.status)
+        controls.addStretch()
+        sidebar = QWidget()
+        sidebar.setLayout(controls)
+        sidebar.setFixedWidth(410)
+        sidebar_scroll = QScrollArea()
+        sidebar_scroll.setFixedWidth(410)
+        sidebar_scroll.setWidgetResizable(True)
+        sidebar_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sidebar_scroll.setWidget(sidebar)
+        layout.addWidget(sidebar_scroll, 0)
+        self.viewer = MachineViewer()
+        self.renderer_status.setText(
+            'Megjelenítő: GPU / PyQtGraph-OpenGL' if
+            type(self.viewer).__module__.endswith('viewport_gl') else
+            'Megjelenítő: CPU / Matplotlib (lassabb, OpenGL nem elérhető)')
+        self.viewer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        layout.addWidget(self.viewer, 1)
+        layout.setStretch(0, 0)
+        layout.setStretch(1, 1)
+        self.view_selector.currentTextChanged.connect(self.change_view)
+        self.lightweight_toggle.toggled.connect(self.change_render_settings)
+        self.render_mode_selector.currentTextChanged.connect(self.change_render_settings)
+        self.profile_toggle.toggled.connect(self.change_profiling)
+        self.viewer.set_view_preset(self.view_selector.currentText(), self.machine)
+        self.update_scene()
+        self.render_scene()
+        self.render_timer.start()
+
+    def _log_event(self, name, **fields):
+        if self.runtime_log is not None:
+            self.runtime_log.event(name, **fields)
+
+    @staticmethod
+    def _label(text):
+        label = QLabel(text)
+        label.setWordWrap(True)
+        return label
+
+    def change_view(self, name):
+        """Apply a user-selected camera preset without changing geometry."""
+        self.viewer.set_view_preset(name, self.machine)
+        self.update_scene()
+
+    def change_profiling(self, enabled):
+        self.viewer.set_profiling(enabled)
+        self.request_render()
+
+    def change_render_settings(self):
+        """Change only preview detail; simulation coordinates stay untouched."""
+        self.viewer.set_lightweight(self.lightweight_toggle.isChecked())
+        self.viewer.set_render_mode(self.render_mode_selector.currentText())
+        self.request_render()
+
+    def request_render(self):
+        if self._render_pending:
+            self.viewer.record_skipped_frame()
+        self._render_pending = True
+
+    def render_pending(self):
+        if self._render_pending and not self._render_busy:
+            self.render_scene()
+
+    def render_scene(self):
+        """Render at the display rate, independently of simulation timers."""
+        if self._render_busy:
+            self.viewer.record_skipped_frame()
+            return
+        self._render_busy = True
+        try:
+            try:
+                elapsed = self.viewer.render_frame(
+                    self.machine, self.mesh, self.mesh_scale.value(), self.segments,
+                    self.follower.index)
+            except Exception as exc:
+                if not type(self.viewer).__module__.endswith('viewport_gl'):
+                    raise
+                self._switch_to_cpu_viewer(exc)
+                elapsed = self.viewer.render_frame(
+                    self.machine, self.mesh, self.mesh_scale.value(), self.segments,
+                    self.follower.index)
+            self._render_pending = False
+            now = time.perf_counter()
+            if now - self._last_perf_label >= 1.0:
+                metrics = self.viewer.performance_snapshot()
+                self.fps_status.setText(
+                    f'Render FPS: {metrics["fps"]:.1f} | '
+                    f'Render: {metrics["render_avg_ms"]:.1f}/'
+                    f'{metrics["render_p95_ms"]:.1f} ms (avg/P95) | '
+                    f'GUI tick: {metrics["gui_avg_ms"]:.2f}/'
+                    f'{metrics["gui_p95_ms"]:.2f} ms | '
+                    f'Kihagyott: {metrics["skipped_frames"]} | '
+                    f'Objektum: {metrics["objects"]}')
+                self._last_perf_label = now
+        finally:
+            self._render_busy = False
+
+    def _switch_to_cpu_viewer(self, reason):
+        """Keep STL/slicing usable if a runtime OpenGL context is unavailable."""
+        from core.ui.viewport import MachineViewer as CpuMachineViewer
+        previous = self.viewer
+        replacement = CpuMachineViewer()
+        replacement.set_lightweight(self.lightweight_toggle.isChecked())
+        replacement.set_render_mode(self.render_mode_selector.currentText())
+        replacement.set_profiling(self.profile_toggle.isChecked())
+        replacement.set_view_preset(self.view_selector.currentText(), self.machine)
+        self.main_layout.replaceWidget(previous, replacement)
+        previous.setParent(None)
+        previous.deleteLater()
+        self.viewer = replacement
+        self.renderer_status.setText(
+            'Megjelenítő: CPU / Matplotlib (OpenGL hiba, fallback aktív)')
+        self.path_status.setText(
+            f'OpenGL fallback aktiválva: {type(reason).__name__}')
+        self._render_pending = True
+
+    @staticmethod
+    def _spin(low, high, value, step=1):
+        spin = QDoubleSpinBox(); spin.setRange(low, high); spin.setDecimals(2); spin.setSingleStep(step); spin.setValue(value); return spin
+
+    def _add_axis_row(self, row, name, spin, low, high):
+        """Add one editable value cell and one slider for an axis."""
+        label = QTableWidgetItem(name)
+        label.setFlags(label.flags() & ~Qt.ItemIsEditable)
+        self.axis_table.setItem(row, 0, label)
+        slider = QSlider(Qt.Horizontal)
+        slider.setRange(round(low * 100), round(high * 100))
+        slider.setValue(round(spin.value() * 100))
+        if name in ('Z1', 'Z2', 'Z3'):
+            slider.setEnabled(True)
+            slider.setToolTip('A Z-szár külön is kézzel állítható.')
+        slider.valueChanged.connect(lambda value, axis=name: self._axis_slider_changed(axis, value))
+        spin.valueChanged.connect(lambda value, axis=name: self._axis_spin_changed(axis, value))
+        self.axis_table.setCellWidget(row, 1, spin)
+        self.axis_table.setCellWidget(row, 2, slider)
+        self.axis_sliders[name] = slider
+        self.axis_spins[name] = spin
+
+    def _axis_slider_changed(self, name, slider_value):
+        if self._syncing_axes:
+            return
+        self.axis_spins[name].setValue(slider_value / 100.0)
+
+    def _axis_spin_changed(self, name, value):
+        if self._syncing_axes:
+            return
+        if name in ('X', 'Y'):
+            self.follow_world_xy = None
+            self.desired_world_position = None
+            self.desired_orientation = None
+            self.tracking_valid = None
+        self._syncing_axes = True
+        self.axis_sliders[name].setValue(round(value * 100))
+        if name == 'Z ALL':
+            # Z ALL is a common offset, not a common absolute target.  The
+            # current average is the reference, so the three legs preserve
+            # their differences while moving by the same delta.
+            current_average = sum(spin.value() for spin in self.bed_spins) / 3.0
+            delta = value - current_average
+            for spin in self.bed_spins:
+                spin.setValue(max(spin.minimum(), min(spin.maximum(), spin.value() + delta)))
+            new_average = sum(spin.value() for spin in self.bed_spins) / 3.0
+            self._set_axis_value('Z ALL', new_average)
+            self.machine.bed.set_actuators([spin.value() for spin in self.bed_spins])
+            tilt, rotation = self.machine.bed.orientation()
+            self._set_axis_value('Dőlés', tilt)
+            self._set_axis_value('Forgás', rotation)
+        elif name in ('Z1', 'Z2', 'Z3'):
+            average = sum(spin.value() for spin in self.bed_spins) / 3.0
+            self.z_all.setValue(average)
+            self.axis_sliders['Z ALL'].setValue(round(average * 100))
+            self.machine.bed.set_actuators([spin.value() for spin in self.bed_spins])
+            tilt, rotation = self.machine.bed.orientation()
+            self._set_axis_value('Dőlés', tilt)
+            self._set_axis_value('Forgás', rotation)
+        elif name in ('Dőlés', 'Forgás'):
+            if name == 'Dőlés':
+                self.follow_bed_tilt_deg = float(self.tilt_angle.value())
+            self.machine.bed.set_tilt(self.tilt_angle.value(), self.rotation_angle.value())
+            for index, spin in enumerate(self.bed_spins):
+                self._set_axis_value(f'Z{index + 1}', spin.value())
+            self._set_axis_value('Z ALL', sum(spin.value() for spin in self.bed_spins) / 3.0)
+        self._syncing_axes = False
+        self.update_scene()
+
+    def _set_axis_value(self, name, value):
+        """Synchronize a table value and its slider during a grouped update."""
+        self.axis_spins[name].setValue(float(value))
+        self.axis_sliders[name].setValue(round(float(value) * 100))
+
+    def update_scene(self):
+        started = time.perf_counter()
+        if self.follow_world_xy is None:
+            self.machine.set_head_xy(self.x.value(), self.y.value())
+        else:
+            self.machine.set_head_xy(*self.follow_world_xy)
+        self.machine.head.z = 0.0
+        self.machine.bed.set_actuators([spin.value() for spin in self.bed_spins])
+        snap = self.machine.snapshot()
+        self.status.setText(f"CoreXY A/B: {snap['motor_a']:.1f} / {snap['motor_b']:.1f} mm\n"
+                            f"Asztalsík a fej alatt: Z={snap['bed_z']:.2f} mm\n"
+                            f"Z1: {self.bed_spins[0].value():.2f} | Z2: {self.bed_spins[1].value():.2f} | Z3: {self.bed_spins[2].value():.2f} mm\n"
+                            f"Fejtengely: [{', '.join(f'{v:.2f}' for v in snap['tool_axis'])}]\n"
+                            f"Dőlés: {snap['tilt_angle']:.2f}° | Forgás: {snap['rotation_angle']:.2f}°\n"
+                            f"Legkisebb fej–asztal bezárt szög: {snap['head_angle_to_bed']:.2f}°\n"
+                            f"Fej alatti asztalsík: Z={snap['head_projection_z']:.2f} mm\n"
+                            f"Eltérés az asztal normáljától: {snap['head_deviation_from_bed_normal']:.2f}°")
+        actual = snap['nozzle_position']
+        if self.desired_world_position is None:
+            target_text = 'Célpozíció: —'
+            error_text = '3D pozícióhiba: —'
+            orientation_text = 'Orientáció: kézi vezérlés'
+            validity = 'KÉZI ÁLLAPOT — ' + ('ÉRVÉNYES' if snap['state_valid'] else 'HIBÁS')
+        else:
+            target = self.desired_world_position
+            target_text = (f'Cél fúvókapozíció: '
+                           f'[{target[0]:.2f}, {target[1]:.2f}, {target[2]:.2f}] mm')
+            error_text = f'3D pozícióhiba: {self.position_error_mm:.4f} mm'
+            desired_tilt, desired_rotation = self.desired_orientation
+            actual_tilt, actual_rotation = snap['tilt_angle'], snap['rotation_angle']
+            orientation_text = (f'Asztalorientáció kívánt/tényleges: '
+                                f'{desired_tilt:.2f}°/{actual_tilt:.2f}°, '
+                                f'{desired_rotation:.2f}°/{actual_rotation:.2f}°')
+            validity = 'GÉPÁLLAPOT: ' + ('ÉRVÉNYES' if self.tracking_valid else 'HIBÁS')
+        self.target_status.setText('\n'.join((
+            target_text,
+            f'Tényleges fúvókapozíció: [{actual[0]:.2f}, {actual[1]:.2f}, {actual[2]:.2f}] mm',
+            error_text, orientation_text, validity)))
+        self.viewer.record_gui_tick((time.perf_counter() - started) * 1000.0)
+        self.request_render()
+
+    def _start_model_job(self, operation, payload):
+        """Run STL IO/slicing off the GUI thread and report progress in Qt."""
+        if self._job_thread is not None:
+            self.path_status.setText('Egy modellművelet már folyamatban van.')
+            return False
+        self._job_kind = operation
+        thread = QThread(self)
+        worker = ModelJob(operation, payload)
+        worker.moveToThread(thread)
+        self._job_thread, self._job_worker = thread, worker
+        thread.started.connect(worker.run)
+        worker.succeeded.connect(self._model_job_succeeded)
+        worker.failed.connect(self._model_job_failed)
+        worker.finished.connect(thread.quit)
+        worker.finished.connect(worker.deleteLater)
+        thread.finished.connect(self._model_job_finished)
+        thread.finished.connect(thread.deleteLater)
+        self.import_button.setEnabled(False)
+        self.slice_button.setEnabled(False)
+        self.optimize_button.setEnabled(False)
+        self.start_button.setEnabled(False)
+        self.model_progress.show()
+        self.path_status.setText(
+            'STL betöltése folyamatban…' if operation == 'load' else
+            'Szeletelés folyamatban… A kezelőfelület közben használható.')
+        self._log_event(
+            'model_job_started', operation=operation,
+            filename=(Path(str(payload)).name if operation == 'load' else None))
+        thread.start()
+        return True
+
+    def _model_job_succeeded(self, result):
+        """Worker results arrive on the GUI thread and update widgets here."""
+        try:
+            if self._job_kind == 'load':
+                self.csv_timer.stop()
+                self.path_timer.stop()
+                self.mesh = result
+                self.segments = []
+                self.follower.load_segments(())
+                self.follow_world_xy = None
+                self.desired_world_position = None
+                self.desired_orientation = None
+                self.position_error_mm = None
+                self.tracking_valid = None
+                self.follow_nozzle_z = 0.0
+                self.follow_orientation_fallback = False
+                self.path_status.setText(
+                    f'STL betöltve: {len(result.faces):,} háromszög. '
+                    'Indítsd az STL szeletelését.')
+                self._log_event('stl_loaded', triangles=len(result.faces),
+                                vertices=len(result.vertices))
+                self.status.setText(
+                    f'STL beolvasva | Méretek: '
+                    f'{result.extents[0]:.2f} × {result.extents[1]:.2f} × '
+                    f'{result.extents[2]:.2f} mm')
+            elif self._job_kind == 'slice':
+                self.segments = result
+                self.follower.load_segments(result)
+                self.path_status.setText(
+                    f'Kontúrpontok: {self.follower.total:,} | '
+                    f'Összes szakasz: {len(result):,} | Szeletelés kész')
+                self._log_event(
+                    'slicing_finished', segments=len(result),
+                    path_points=sum(len(segment.points) for segment in result),
+                    follower_points=self.follower.total)
+            self.request_render()
+        except Exception as exc:
+            self._model_job_failed(f'{type(exc).__name__}: {exc}')
+
+    def _model_job_failed(self, message):
+        action = 'STL import' if self._job_kind == 'load' else 'Szeletelés'
+        self._log_event('model_job_failed', operation=self._job_kind,
+                        error=message)
+        self.path_status.setText(f'{action} hiba: {message}')
+        QMessageBox.critical(self, f'{action} hiba', message)
+
+    def _model_job_finished(self):
+        self._job_thread = None
+        self._job_worker = None
+        self._job_kind = None
+        self.import_button.setEnabled(True)
+        self.slice_button.setEnabled(True)
+        self.optimize_button.setEnabled(True)
+        self.start_button.setEnabled(True)
+        self.model_progress.hide()
+
+    def closeEvent(self, event):
+        if self._job_thread is not None and self._job_thread.isRunning():
+            event.ignore()
+            self.path_status.setText(
+                'A háttérfeldolgozás még fut. Várd meg a befejezését a bezárás előtt.')
+            return
+        self._log_event('window_closed')
+        super().closeEvent(event)
+
+    def generate_toolpath(self):
+        """Start nonblocking STL slicing and preserve old geometry on failure."""
+        if self.mesh is None:
+            QMessageBox.information(self, 'Nincs STL', 'Előbb importálj egy STL modellt.')
+            return
+        layer_height = self.layer_height.value()
+        layer_count = int(np.ceil(float(self.mesh.extents[2]) / layer_height))
+        if layer_count > 2500:
+            QMessageBox.warning(
+                self, 'Túl sok réteg',
+                f'{layer_count:,} réteg keletkezne. Növeld a rétegmagasságot '
+                'vagy csökkentsd az STL méretét a feldolgozás előtt.')
+            return
+        self._start_model_job('slice', (
+            self.mesh, {
+                'layer_height': layer_height,
+                'infill': self.infill.value(),
+                'infill_angle': float(np.radians(self.infill_angle.value())),
+                'include_infill': True,
+                'path_step_mm': 1.0,
+                'max_preview_points': 500000,
+                'bed_tilt_deg': self.follow_bed_tilt_deg,
+            }))
+
+    def optimize_toolpath(self):
+        """Search the imported mesh, then slice only the explicitly selected winner."""
+        if self._job_thread is not None:
+            return
+        if self.mesh is None:
+            QMessageBox.information(self, 'Nincs STL', 'Előbb importálj egy STL modellt.')
+            return
+        self.path_timer.stop()
+        self.csv_timer.stop()
+        self.follower.pause()
+        dialog = OptimizationDialog(
+            self.mesh, self.layer_height.value(), self.infill.value(),
+            self.infill_angle.value(), self.follow_bed_tilt_deg, self)
+        if dialog.exec() and dialog.best_parameters is not None:
+            params = dialog.best_parameters
+            self.layer_height.setValue(params['layer_height'])
+            self.infill.setValue(params['infill'])
+            self.infill_angle.setValue(params['infill_angle_deg'])
+            self.follow_bed_tilt_deg = float(params['bed_tilt_deg'])
+            self.tilt_angle.setValue(params['bed_tilt_deg'])
+            self.generate_toolpath()
+        dialog.deleteLater()
+
+    def start_path(self):
+        if not self.follower.total:
+            self.generate_toolpath()
+        if not self.follower.total:
+            return
+        self.follower.start()
+        if not self.apply_follow_target(self.follower.current):
+            return
+        self.path_timer.start()
+
+    @staticmethod
+    def _build_csv_timeline(frames):
+        """Create cumulative seconds from XYZ/Z123 distance and F feed."""
+        timeline = [0.0]
+        for previous, current in zip(frames, frames[1:]):
+            delta = np.array([
+                current['x'] - previous['x'], current['y'] - previous['y'],
+                current['z1'] - previous['z1'], current['z2'] - previous['z2'],
+                current['z3'] - previous['z3'],
+            ], dtype=float)
+            distance = float(np.linalg.norm(delta))
+            feed = max(float(current.get('feed', 0.0)), 1.0)
+            # A stationary sample still receives a small temporal slot; a
+            # moving sample uses F in mm/min and is not tied to render FPS.
+            duration = max(distance * 60.0 / feed, 0.01) if distance else 0.05
+            timeline.append(timeline[-1] + duration)
+        return timeline
+
+    def load_csv_path(self):
+        """Load XY/Z1/Z2/Z3/tilt/rotation frames for viewer playback."""
+        default_dir = '/Users/macbookpro/Downloads/FiveAxis-Slicer 2/examples'
+        filename, _ = QFileDialog.getOpenFileName(
+            self, 'CSV pálya megnyitása', default_dir,
+            'CSV pálya (*.csv)')
+        if not filename:
+            return
+        try:
+            required = {'x_mm', 'y_mm', 'z1_mm', 'z2_mm', 'z3_mm',
+                        'bed_tilt_deg', 'bed_rotation_deg'}
+            with open(filename, newline='', encoding='utf-8-sig') as stream:
+                reader = csv.DictReader(stream)
+                missing = required - set(reader.fieldnames or ())
+                if missing:
+                    raise ValueError('Hiányzó CSV oszlopok: ' + ', '.join(sorted(missing)))
+                frames = []
+                for line_number, row in enumerate(reader, 2):
+                    try:
+                        frames.append({
+                            'x': float(row['x_mm']), 'y': float(row['y_mm']),
+                            'z1': float(row['z1_mm']), 'z2': float(row['z2_mm']),
+                            'z3': float(row['z3_mm']),
+                            'tilt': float(row['bed_tilt_deg']),
+                            'rotation': float(row['bed_rotation_deg']),
+                            'feed': float(row.get('feed_mm_min') or 0.0),
+                        })
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f'Hibás CSV sor: {line_number}') from exc
+            if not frames:
+                raise ValueError('A CSV nem tartalmaz mozgási mintát.')
+            self.csv_frames = frames
+            self.csv_index = 0
+            self.csv_started_at = None
+            self.csv_timeline = self._build_csv_timeline(frames)
+            self.csv_source = filename
+            self.follower.pause()
+            self.path_timer.stop()
+            self.apply_csv_frame(self.csv_frames[0])
+            self.path_status.setText(
+                f'CSV betöltve: {len(frames)} minta | {filename}')
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, 'CSV betöltési hiba', str(exc))
+
+    def play_csv(self):
+        if not self.csv_frames:
+            self.load_csv_path()
+        if not self.csv_frames:
+            return
+        self.path_timer.stop()
+        self.follower.pause()
+        if len(self.csv_timeline) != len(self.csv_frames):
+            self.csv_timeline = self._build_csv_timeline(self.csv_frames)
+        if self.csv_index >= len(self.csv_frames):
+            self.csv_index = 0
+        self.csv_started_at = time.perf_counter() - self.csv_timeline[self.csv_index]
+        if not self.apply_csv_frame(self.csv_frames[self.csv_index]):
+            return
+        self.csv_timer.start()
+
+    def advance_csv(self):
+        if self.csv_started_at is None:
+            self.csv_started_at = time.perf_counter()
+        elapsed = time.perf_counter() - self.csv_started_at
+        target_index = min(len(self.csv_frames) - 1,
+                           max(0, bisect_right(self.csv_timeline, elapsed) - 1))
+        if target_index <= self.csv_index:
+            return
+        while self.csv_index < target_index:
+            self.csv_index += 1
+            refresh = self.csv_index == target_index
+            if not self.apply_csv_frame(self.csv_frames[self.csv_index], refresh=refresh):
+                self.csv_timer.stop()
+                return
+        if self.csv_index >= len(self.csv_frames) - 1:
+            self.csv_timer.stop()
+            self.path_status.setText('CSV lejátszás kész.')
+
+    def apply_csv_frame(self, frame, refresh=True):
+        """Apply/validate one CSV frame; optionally defer expensive Qt updates."""
+        old_head = self.machine.nozzle_position()
+        old_motors = self.machine.bed.motors.copy()
+        try:
+            self.machine.set_head_xy(frame['x'], frame['y'])
+            self.machine.head.z = 0.0
+            self.machine.bed.set_actuators([frame['z1'], frame['z2'], frame['z3']])
+            state_valid, errors = self.machine.validate_state()
+            if not state_valid:
+                raise ValueError('; '.join(errors))
+        except (ValueError, FloatingPointError) as exc:
+            self.machine.bed.motors[:] = old_motors
+            self.machine.set_head_xy(old_head[0], old_head[1])
+            self.machine.head.z = old_head[2]
+            self.csv_timer.stop()
+            self.tracking_valid = False
+            self.path_status.setText(f'CSV aktuátorhiba: {exc}')
+            self.update_scene()
+            return False
+        actual_tilt, actual_rotation = self.machine.bed.orientation()
+        rotation_error = abs((actual_rotation - frame['rotation'] + 180.0) % 360.0 - 180.0)
+        self.desired_world_position = np.array([frame['x'], frame['y'], 0.0])
+        self.desired_orientation = (frame['tilt'], frame['rotation'])
+        self.follow_world_xy = (frame['x'], frame['y'])
+        self.position_error_mm = float(np.linalg.norm(
+            self.machine.nozzle_position() - self.desired_world_position))
+        self.tracking_valid = bool(
+            state_valid and abs(actual_tilt - frame['tilt']) <= 0.01
+            and rotation_error <= 0.01)
+        if not self.tracking_valid:
+            self.machine.bed.motors[:] = old_motors
+            self.machine.set_head_xy(old_head[0], old_head[1])
+            self.machine.head.z = old_head[2]
+            self.csv_timer.stop()
+            self.path_status.setText(
+                'CSV célállapot hibás: ' + ('; '.join(errors) or
+                                            'orientáció eltérés'))
+            self.update_scene()
+            return False
+        if not refresh:
+            # Every simulation sample is validated; only the newest visible
+            # sample updates Qt widgets and requests a render.
+            return self.tracking_valid
+        self._syncing_axes = True
+        self._set_axis_value('X', frame['x'])
+        self._set_axis_value('Y', frame['y'])
+        for name, value in zip(('Z1', 'Z2', 'Z3'),
+                               (frame['z1'], frame['z2'], frame['z3'])):
+            self._set_axis_value(name, value)
+        self._set_axis_value('Z ALL', np.mean(self.machine.bed.motors))
+        self._set_axis_value('Dőlés', frame['tilt'])
+        self._set_axis_value('Forgás', frame['rotation'])
+        self._syncing_axes = False
+        self.path_status.setText(
+            f'CSV lejátszás: {self.csv_index + 1}/{len(self.csv_frames)} | '
+            f'feed: {frame["feed"]:.0f} mm/min')
+        self.update_scene()
+        return self.tracking_valid
+
+    def pause_path(self):
+        self.follower.pause()
+        self.path_timer.stop()
+        self.csv_timer.stop()
+
+    def stop_path(self):
+        self.follower.stop()
+        self.path_timer.stop()
+        self.csv_timer.stop()
+        self.csv_index = 0
+        self.csv_started_at = None
+        self.follow_world_xy = None
+        self.follow_nozzle_z = 0.0
+        self.follow_orientation_fallback = False
+        self.path_status.setText('Pályakövetés leállítva; készen áll az újraindításra.')
+        self.update_scene()
+
+    def advance_path(self):
+        target = self.follower.advance(self.path_speed.value())
+        if target is None:
+            self.path_timer.stop()
+            return
+        self.apply_follow_target(target)
+        if not self.follower.running:
+            self.path_timer.stop()
+
+    def apply_follow_target(self, target):
+        """Map one geometric contour target to the executable machine state."""
+        bed_tilt = float(np.clip(self.follow_bed_tilt_deg, 0.0, 45.0))
+        bed_rotation = float(self.rotation_angle.value()) % 360.0
+        tilt = np.radians(bed_tilt)
+        rotation = np.radians(bed_rotation)
+        normal = np.array([
+            np.sin(tilt) * np.cos(rotation),
+            np.sin(tilt) * np.sin(rotation),
+            np.cos(tilt),
+        ], dtype=float)
+        model_bounds = np.asarray(self.mesh.bounds, dtype=float)
+        local = np.array([
+            target.x - (model_bounds[0, 0] + model_bounds[1, 0]) / 2.0,
+            target.y - (model_bounds[0, 1] + model_bounds[1, 1]) / 2.0,
+            target.z - model_bounds[0, 2],
+        ], dtype=float) * self.mesh_scale.value()
+
+        def solve(requested_normal):
+            """Solve and validate one target, returning its machine pose."""
+            solved_target = self.machine.apply_local_target(
+                local, requested_normal, nozzle_z=0.0,
+                auto_nozzle_z=True)
+            world_position = solved_target['world_position']
+            target_tilt, target_rotation = (
+                solved_target['tilt'], solved_target['rotation'])
+            position_error = float(np.linalg.norm(
+                self.machine.nozzle_position() - world_position))
+            actual_tilt, actual_rotation = self.machine.bed.orientation()
+            rotation_error = abs(
+                (actual_rotation - target_rotation + 180.0) % 360.0 - 180.0)
+            valid = bool(
+                self.machine.snapshot()['state_valid']
+                and position_error <= 1e-6
+                and abs(actual_tilt - target_tilt) <= 1e-6
+                and rotation_error <= 1e-6)
+            if not valid:
+                raise ValueError('A célállapot nem egyezik a szimulált állapottal.')
+            return np.array(world_position, dtype=float), (
+                target_tilt, target_rotation), position_error, solved_target['nozzle_z']
+
+        vertical_normal = np.array([0.0, 0.0, 1.0], dtype=float)
+        used_fallback = False
+        try:
+            world, (tilt, rotation), position_error, nozzle_z = solve(normal)
+        except (ValueError, FloatingPointError) as exact_error:
+            # If automatic head-Z correction cannot find a valid pose, the
+            # viewer still needs to visit that layer, so retry vertically.
+            if np.allclose(normal, vertical_normal, atol=1e-9):
+                fallback_error = exact_error
+            else:
+                try:
+                    world, (tilt, rotation), position_error, nozzle_z = solve(
+                        vertical_normal)
+                except (ValueError, FloatingPointError) as retry_error:
+                    fallback_error = retry_error
+                else:
+                    used_fallback = True
+                    fallback_error = None
+            if fallback_error is not None:
+                self.follower.pause()
+                self.path_timer.stop()
+                self.tracking_valid = False
+                self.path_status.setText(
+                    f'Pályakövetési hiba: {fallback_error}')
+                self.update_scene()
+                return False
+
+        self.desired_world_position = world
+        self.desired_orientation = (tilt, rotation)
+        self.follow_world_xy = (float(world[0]), float(world[1]))
+        self.position_error_mm = position_error
+        self.follow_nozzle_z = float(nozzle_z)
+        self.tracking_valid = True
+        self.follow_orientation_fallback = used_fallback
+        self._syncing_axes = True
+        # set_tilt() calculates the three actuator lengths.  Synchronise the
+        # controls from the machine model; copying the old spinbox values here
+        # would immediately overwrite the calculated pose on the next redraw.
+        for index, motor_value in enumerate(self.machine.bed.motors):
+            self._set_axis_value(f'Z{index + 1}', float(motor_value))
+        self._set_axis_value('Z ALL', float(np.mean(self.machine.bed.motors)))
+        self._set_axis_value('Dőlés', tilt)
+        self._set_axis_value('Forgás', rotation)
+        self._syncing_axes = False
+        suffix = (' | Aktuátorhatár miatt függőleges követés'
+                  if used_fallback else '')
+        if abs(self.follow_nozzle_z) > 1e-6:
+            suffix += f' | Fej Z-korrekció: {self.follow_nozzle_z:.2f} mm'
+        self.path_status.setText(
+            f'Kontúrkövetés: {self.follower.index + 1}/{self.follower.total} | '
+            f'Réteg: {target.layer} | Szakasz: {target.segment_kind}{suffix}')
+        self.update_scene()
+        return True
+
+    def import_stl(self):
+        """Queue STL loading so large files do not block the Qt event loop."""
+        if self._job_thread is not None:
+            return
+        filename, _ = QFileDialog.getOpenFileName(
+            self, 'STL modell megnyitása', '',
+            'STL mesh (*.stl *.STL);;Minden fájl (*)')
+        if filename:
+            self._start_model_job('load', filename)
+
+    def dragEnterEvent(self, event):
+        """Accept dropped STL files anywhere over the main window."""
+        if event.mimeData().hasUrls() and any(
+                url.toLocalFile().lower().endswith('.stl')
+                for url in event.mimeData().urls()):
+            event.acceptProposedAction()
+            return
+        event.ignore()
+
+    def dropEvent(self, event):
+        """Load the first dropped STL through the same background worker."""
+        if self._job_thread is not None:
+            event.ignore()
+            return
+        for url in event.mimeData().urls():
+            filename = url.toLocalFile()
+            if filename.lower().endswith('.stl'):
+                self._log_event('stl_drop_import_requested',
+                                filename=Path(filename).name)
+                self._start_model_job('load', filename)
+                event.acceptProposedAction()
+                return
+        event.ignore()
+

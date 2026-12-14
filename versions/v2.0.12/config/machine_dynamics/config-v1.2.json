@@ -1,0 +1,19 @@
+{
+ "contract": "FIVEAXIS_MACHINE_DYNAMICS_V1",
+ "machine_profile": "config-v1.2",
+ "geometry_config_sha256": "2247aacd4b59210a68333be5b112c18a85ea48d57a5b800566cf5be8aab5c668",
+ "status": "PROVISIONAL",
+ "source": "STRAND-01 owner instruction, 2026-12-10 (machine dynamics table); not measured on the machine",
+ "note": "Separate from the validated machine geometry (fiveaxis_machine_geometry_v1_2.json is not changed). Every value requires physical calibration. Jerk, extruder flow and the controller time law are not given.",
+ "xy": {
+  "nominal_speed_mm_s": [60.0, 120.0],
+  "max_resultant_speed_mm_s": 120.0,
+  "acceleration_mm_s2": {"x": 18000.0, "y": 12000.0}
+ },
+ "z_actuators": {
+  "nominal_speed_mm_s": [10.0, 25.0],
+  "max_speed_mm_s": {"z1": 25.0, "z2": 25.0, "z3": 25.0},
+  "acceleration_mm_s2": {"z1": 2000.0, "z2": 2000.0, "z3": 2000.0}
+ },
+ "unknown": ["jerk_mm_s3", "extruder_volumetric_flow_mm3_s", "controller_time_law"]
+}

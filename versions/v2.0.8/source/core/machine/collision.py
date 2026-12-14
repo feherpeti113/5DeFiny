@@ -1,0 +1,478 @@
+"""Conservative, transform-consistent collision checks for the simulator.
+
+The checker uses the same :class:`BuildPlateTransform` as the renderer. Mesh
+checks are axis-aligned broad-phase checks in world coordinates. This is a
+deliberate geometric safety approximation until the real head, heater and
+radial rail geometry are validated.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+import importlib.util
+import math
+from pathlib import Path
+import sys
+
+import numpy as np
+
+try:
+    from .build_plate_transform import BuildPlateTransform
+except ImportError:  # unittest discovery loads this file as a top-level module
+    _transform_path = Path(__file__).with_name('build_plate_transform.py')
+    _transform_spec = importlib.util.spec_from_file_location(
+        '_fiveaxis_collision_build_plate_transform', _transform_path)
+    if _transform_spec is None or _transform_spec.loader is None:
+        raise ImportError(f'Nem tölthető be a tárgyasztal-transzformáció: {_transform_path}')
+    _transform_module = importlib.util.module_from_spec(_transform_spec)
+    sys.modules[_transform_spec.name] = _transform_module
+    _transform_spec.loader.exec_module(_transform_module)
+    BuildPlateTransform = _transform_module.BuildPlateTransform
+
+
+@dataclass(frozen=True)
+class Aabb:
+    minimum: np.ndarray
+    maximum: np.ndarray
+
+    @classmethod
+    def from_points(cls, points):
+        points = np.asarray(points, dtype=float).reshape(-1, 3)
+        if not len(points) or not np.isfinite(points).all():
+            raise ValueError('Az ütközési geometria véges 3D pontokat igényel.')
+        return cls(points.min(axis=0), points.max(axis=0))
+
+    @classmethod
+    def from_center_size(cls, center, size):
+        center = np.asarray(center, dtype=float)
+        size = np.asarray(size, dtype=float)
+        if center.shape != (3,) or size.shape != (3,) or np.any(size < 0):
+            raise ValueError('Érvénytelen AABB középpont vagy méret.')
+        half = size / 2.0
+        return cls(center - half, center + half)
+
+    @property
+    def corners(self):
+        return np.array([
+            [x, y, z]
+            for x in (self.minimum[0], self.maximum[0])
+            for y in (self.minimum[1], self.maximum[1])
+            for z in (self.minimum[2], self.maximum[2])
+        ], dtype=float)
+
+    def distance_to(self, other):
+        gap = np.maximum(
+            np.maximum(self.minimum - other.maximum,
+                       other.minimum - self.maximum), 0.0)
+        return float(math.sqrt(float(np.dot(gap, gap))))
+
+    def overlaps(self, other):
+        return bool(np.all(self.minimum <= other.maximum)
+                    and np.all(other.minimum <= self.maximum))
+
+    def expanded(self, padding):
+        padding = float(padding)
+        return Aabb(self.minimum - padding, self.maximum + padding)
+
+
+@dataclass(frozen=True)
+class CollisionContact:
+    kind: str
+    distance_mm: float
+    volume: Aabb
+    allowed: bool = False
+    object_a: str = ''
+    object_b: str = ''
+    nearest_point_a: tuple | None = None
+    nearest_point_b: tuple | None = None
+    penetration_depth_mm: float = 0.0
+
+
+@dataclass(frozen=True)
+class CollisionReport:
+    contacts: tuple = ()
+    future_contacts: tuple = ()
+    sampled_states: int = 1
+    minimum_distance_checked: float | None = None
+    future_minimum_distance_checked: float | None = None
+
+    @property
+    def collided(self):
+        return any(not contact.allowed for contact in self.contacts)
+
+    @property
+    def minimum_distance_mm(self):
+        if self.minimum_distance_checked is not None:
+            return self.minimum_distance_checked
+        distances = [contact.distance_mm for contact in self.contacts]
+        return min(distances) if distances else None
+
+    @property
+    def future_minimum_distance_mm(self):
+        if self.future_minimum_distance_checked is not None:
+            return self.future_minimum_distance_checked
+        distances = [contact.distance_mm for contact in self.future_contacts]
+        return min(distances) if distances else None
+
+    @property
+    def collision_boxes(self):
+        """Actual forbidden volumes to draw red."""
+        return tuple(contact.volume for contact in self.contacts
+                     if not contact.allowed)
+
+    @property
+    def future_collision_boxes(self):
+        """Future-STL diagnostic volumes to draw orange."""
+        return tuple(contact.volume for contact in self.future_contacts
+                     if not contact.allowed)
+
+
+@dataclass(frozen=True)
+class MaterialCell:
+    volume: Aabb
+    label: str
+
+
+class MaterialSpatialIndex:
+    """Uniform spatial hash for finite deposited-material volumes."""
+
+    def __init__(self, cells, cell_size):
+        self.cells = tuple(cells)
+        self.cell_size = float(cell_size)
+        self._buckets = {}
+        for index, cell in enumerate(self.cells):
+            lower = np.floor(cell.volume.minimum / self.cell_size).astype(int)
+            upper = np.floor(cell.volume.maximum / self.cell_size).astype(int)
+            for ix in range(lower[0], upper[0] + 1):
+                for iy in range(lower[1], upper[1] + 1):
+                    for iz in range(lower[2], upper[2] + 1):
+                        self._buckets.setdefault((ix, iy, iz), []).append(index)
+
+    def query(self, volume):
+        volume = volume.expanded(self.cell_size)
+        lower = np.floor(volume.minimum / self.cell_size).astype(int)
+        upper = np.floor(volume.maximum / self.cell_size).astype(int)
+        indexes = set()
+        for ix in range(lower[0], upper[0] + 1):
+            for iy in range(lower[1], upper[1] + 1):
+                for iz in range(lower[2], upper[2] + 1):
+                    indexes.update(self._buckets.get((ix, iy, iz), ()))
+        return (self.cells[index] for index in sorted(indexes))
+
+
+@dataclass
+class CollisionWorld:
+    """Collision policy and conservative head/table geometry."""
+
+    heater_block_size: tuple = (12.0, 12.0, 8.0)
+    heater_block_offset_z: float = 9.0
+    head_cover_size: tuple = (24.0, 24.0, 24.0)
+    head_cover_offset_z: float = 23.0
+    nozzle_size: tuple = (2.0, 2.0, 4.0)
+    nozzle_offset_z: float = 0.0
+    deposited_radius_mm: float = 0.25
+    deposited_height_mm: float = 0.25
+    spatial_cell_mm: float = 4.0
+    machine_structure_bounds: Aabb | tuple | None = None
+
+    def _head_geometry(self, machine):
+        center = np.array([machine.head.x, machine.head.y, machine.head.z])
+        return {
+            'heater_block': Aabb.from_center_size(
+                center + [0.0, 0.0, self.heater_block_offset_z],
+                self.heater_block_size),
+            'head_cover': Aabb.from_center_size(
+                center + [0.0, 0.0, self.head_cover_offset_z],
+                self.head_cover_size),
+            'nozzle': Aabb.from_center_size(
+                center + [0.0, 0.0, self.nozzle_offset_z], self.nozzle_size),
+        }
+
+    @staticmethod
+    def _mesh_aabb(transform, mesh, mesh_scale=1.0):
+        if mesh is None:
+            return None
+        bounds = np.asarray(mesh.bounds, dtype=float)
+        center = np.array([
+            (bounds[0, 0] + bounds[1, 0]) / 2.0,
+            (bounds[0, 1] + bounds[1, 1]) / 2.0,
+            bounds[0, 2],
+        ])
+        local = (np.asarray(mesh.vertices, dtype=float) - center)
+        local *= float(mesh_scale)
+        return Aabb.from_points(transform.local_to_world(local))
+
+    def _material_index(self, transform, deposited_points=None,
+                        deposited_segments=None, support_points=None):
+        """Build local finite material cells and spatially index them."""
+        cells = []
+        radius = float(self.deposited_radius_mm)
+        half_height = float(self.deposited_height_mm) / 2.0
+        padding = np.array([radius, radius, half_height])
+
+        def point_array(point):
+            if hasattr(point, 'x'):
+                return [float(point.x), float(point.y), float(point.z)]
+            return point
+
+        def add_cell(points, label):
+            local_points = np.asarray([point_array(point) for point in points],
+                                      dtype=float)
+            world = transform.local_to_world(local_points)
+            volume = Aabb.from_points(world)
+            cells.append(MaterialCell(
+                Aabb(volume.minimum - padding, volume.maximum + padding), label))
+
+        for segment in deposited_segments or ():
+            if hasattr(segment, 'points'):
+                if not bool(getattr(segment, 'extruding', True)):
+                    continue
+                points = tuple(segment.points)
+            else:
+                points = tuple(segment)
+            # Index each finite deposited move separately.  A whole contour
+            # must never become a solid AABB that fills the space between its
+            # first and last point.
+            for first, second in zip(points, points[1:]):
+                add_cell((first, second), 'deposited_material')
+        if not deposited_segments:
+            for point in deposited_points or ():
+                add_cell([point], 'deposited_material')
+        for point in support_points or ():
+            add_cell([point], 'support_material')
+        return MaterialSpatialIndex(cells, self.spatial_cell_mm)
+
+    @staticmethod
+    def _triangle_intersects_aabb(triangle, box):
+        """Exact triangle/AABB overlap test using the separating-axis theorem."""
+        center = (box.minimum + box.maximum) / 2.0
+        half = (box.maximum - box.minimum) / 2.0
+        vertices = np.asarray(triangle, dtype=float) - center
+        edges = (vertices[1] - vertices[0], vertices[2] - vertices[1],
+                 vertices[0] - vertices[2])
+        basis = np.eye(3)
+
+        def overlaps(axis):
+            length = float(np.dot(axis, axis))
+            if length <= 1e-18:
+                return True
+            projection = vertices @ axis
+            radius = float(np.abs(axis) @ half)
+            return float(projection.min()) <= radius + 1e-9 and \
+                float(projection.max()) >= -radius - 1e-9
+
+        for axis in basis:
+            if not overlaps(axis):
+                return False
+        for edge in edges:
+            for axis_basis in basis:
+                if not overlaps(np.cross(edge, axis_basis)):
+                    return False
+        normal = np.cross(edges[0], edges[1])
+        if abs(float(np.dot(normal, vertices[0]))) > \
+                float(np.abs(normal) @ half) + 1e-9:
+            return False
+        return True
+
+    def _mesh_contact_volume(self, transform, mesh, box, mesh_scale=1.0):
+        if mesh is None or not len(mesh.faces):
+            return None
+        bounds = np.asarray(mesh.bounds, dtype=float)
+        center = np.array([
+            (bounds[0, 0] + bounds[1, 0]) / 2.0,
+            (bounds[0, 1] + bounds[1, 1]) / 2.0,
+            bounds[0, 2],
+        ])
+        local_vertices = (np.asarray(mesh.vertices, dtype=float) - center)
+        local_vertices *= float(mesh_scale)
+        world_vertices = transform.local_to_world(local_vertices)
+        for face in np.asarray(mesh.faces, dtype=int):
+            triangle = world_vertices[face]
+            if self._triangle_intersects_aabb(triangle, box):
+                triangle_volume = Aabb.from_points(triangle)
+                return Aabb(
+                    np.maximum(triangle_volume.minimum, box.minimum),
+                    np.minimum(triangle_volume.maximum, box.maximum))
+        return None
+
+    def _machine_structures(self, machine):
+        if self.machine_structure_bounds is not None:
+            if isinstance(self.machine_structure_bounds, Aabb):
+                return (self.machine_structure_bounds,)
+            return tuple(self.machine_structure_bounds)
+        # The default frame envelope is outside the 40 mm work area. Measured
+        # radial rail geometry can replace these bounds when it is available.
+        return (
+            Aabb(np.array([-20.0, -20.0, -100.0]),
+                 np.array([-2.0, 60.0, 100.0])),
+            Aabb(np.array([42.0, -20.0, -100.0]),
+                 np.array([60.0, 60.0, 100.0])),
+        )
+
+    @staticmethod
+    def _contact(kind, first, second, object_a, object_b,
+                 volume_override=None):
+        nearest_a = []
+        nearest_b = []
+        overlap_depths = []
+        for axis in range(3):
+            if first.maximum[axis] < second.minimum[axis]:
+                nearest_a.append(float(first.maximum[axis]))
+                nearest_b.append(float(second.minimum[axis]))
+            elif second.maximum[axis] < first.minimum[axis]:
+                nearest_a.append(float(first.minimum[axis]))
+                nearest_b.append(float(second.maximum[axis]))
+            else:
+                lower = max(first.minimum[axis], second.minimum[axis])
+                upper = min(first.maximum[axis], second.maximum[axis])
+                midpoint = (lower + upper) / 2.0
+                nearest_a.append(float(midpoint))
+                nearest_b.append(float(midpoint))
+                overlap_depths.append(float(upper - lower))
+        penetration = min(overlap_depths) if len(overlap_depths) == 3 else 0.0
+        volume = volume_override or Aabb(
+            np.maximum(first.minimum, second.minimum),
+            np.minimum(first.maximum, second.maximum)) \
+            if first.overlaps(second) else Aabb(
+                np.minimum(first.minimum, second.minimum),
+                np.maximum(first.maximum, second.maximum))
+        return CollisionContact(
+            kind, first.distance_to(second), volume,
+            False, object_a, object_b, tuple(nearest_a), tuple(nearest_b),
+            penetration)
+
+    def check_pose(self, machine, future_workpiece=None,
+                   deposited_points=None, support_points=None,
+                   deposited_segments=None,
+                   check_future=True, mesh_scale=1.0):
+        """Check one actuator pose in world coordinates.
+
+        ``future_workpiece`` is diagnostic geometry. It is returned in
+        ``future_contacts`` and never blocks the actual deposited-material
+        check. ``deposited_points`` are plate-local material samples and are
+        the only workpiece geometry used for printing-time head collisions.
+        """
+        transform = BuildPlateTransform.from_bed(machine.bed)
+        head = self._head_geometry(machine)
+        bed = Aabb.from_points(machine.bed.platform_corners())
+        structures = self._machine_structures(machine)
+        contacts = []
+        future_contacts = []
+        distances = []
+        future_distances = []
+
+        material_index = self._material_index(
+            transform, deposited_points, deposited_segments, support_points)
+        for name in ('heater_block', 'head_cover'):
+            for material in material_index.query(head[name]):
+                distances.append(head[name].distance_to(material.volume))
+                if head[name].overlaps(material.volume):
+                    contacts.append(self._contact(
+                        f'{name}_{material.label}', head[name], material.volume,
+                        name, material.label))
+
+        distances.append(head['head_cover'].distance_to(bed))
+        if head['head_cover'].overlaps(bed):
+            contacts.append(self._contact(
+                'head_cover_build_plate', head['head_cover'], bed,
+                'head_cover', 'build_plate'))
+        for structure in structures:
+            distances.append(bed.distance_to(structure))
+            if bed.overlaps(structure):
+                contacts.append(self._contact(
+                    'build_plate_machine_structure', bed, structure,
+                    'build_plate', 'machine_structure'))
+
+        if check_future and future_workpiece is not None:
+            future = self._mesh_aabb(transform, future_workpiece, mesh_scale)
+            for name in ('heater_block', 'head_cover'):
+                future_distances.append(head[name].distance_to(future))
+                contact_volume = self._mesh_contact_volume(
+                    transform, future_workpiece, head[name], mesh_scale)
+                if contact_volume is not None:
+                    future_contacts.append(self._contact(
+                        f'{name}_future_stl', head[name], future,
+                        name, 'future_stl', contact_volume))
+
+        return CollisionReport(
+            tuple(contacts), tuple(future_contacts), 1,
+            min(distances) if distances else None,
+            min(future_distances) if future_distances else None)
+
+    def check_motion(self, machine, start_motors, end_motors,
+                     start_head, end_head, future_workpiece=None,
+                     deposited_points=None, support_points=None,
+                     deposited_segments=None,
+                     sample_distance_mm=2.0,
+                     sample_angle_deg=1.0, check_future=True, mesh_scale=1.0):
+        """Check an interpolated actuator/head movement, including endpoints."""
+        start_motors = np.asarray(start_motors, dtype=float)
+        end_motors = np.asarray(end_motors, dtype=float)
+        start_head = np.asarray(start_head, dtype=float)
+        end_head = np.asarray(end_head, dtype=float)
+        old_motors = machine.bed.motors.copy()
+        old_head = machine.nozzle_position()
+        try:
+            machine.bed.set_actuators(start_motors)
+            machine.set_head_xy(start_head[0], start_head[1])
+            machine.head.z = start_head[2]
+            start_tilt, start_rotation = machine.bed.orientation()
+            machine.bed.set_actuators(end_motors)
+            machine.set_head_xy(end_head[0], end_head[1])
+            machine.head.z = end_head[2]
+            end_tilt, end_rotation = machine.bed.orientation()
+            rotation_delta = abs((end_rotation - start_rotation + 180.0)
+                                 % 360.0 - 180.0)
+            steps = max(
+                1,
+                int(math.ceil(np.linalg.norm(end_motors - start_motors)
+                              / max(float(sample_distance_mm), 1e-6))),
+                int(math.ceil(abs(end_tilt - start_tilt)
+                              / max(float(sample_angle_deg), 1e-6))),
+                int(math.ceil(rotation_delta
+                              / max(float(sample_angle_deg), 1e-6))),
+                int(math.ceil(np.linalg.norm(end_head - start_head)
+                              / max(float(sample_distance_mm), 1e-6))),
+            )
+            contacts = []
+            future_contacts = []
+            distances = []
+            future_distances = []
+            for index in range(steps + 1):
+                ratio = index / steps
+                motors = start_motors + (end_motors - start_motors) * ratio
+                head = start_head + (end_head - start_head) * ratio
+                machine.bed.set_actuators(motors)
+                machine.set_head_xy(head[0], head[1])
+                machine.head.z = float(head[2])
+                report = self.check_pose(
+                    machine, future_workpiece=future_workpiece,
+                    deposited_points=deposited_points,
+                    support_points=support_points,
+                    deposited_segments=deposited_segments,
+                    check_future=check_future, mesh_scale=mesh_scale)
+                contacts.extend(report.contacts)
+                future_contacts.extend(report.future_contacts)
+                if report.minimum_distance_mm is not None:
+                    distances.append(report.minimum_distance_mm)
+                if report.future_minimum_distance_mm is not None:
+                    future_distances.append(report.future_minimum_distance_mm)
+                if report.collided:
+                    break
+
+            def unique(items):
+                result = {}
+                for contact in items:
+                    key = (contact.kind,
+                           tuple(np.round(contact.volume.minimum, 4)),
+                           tuple(np.round(contact.volume.maximum, 4)))
+                    result[key] = contact
+                return tuple(result.values())
+
+            return CollisionReport(unique(contacts), unique(future_contacts),
+                                   index + 1,
+                                   min(distances) if distances else None,
+                                   min(future_distances)
+                                   if future_distances else None)
+        finally:
+            machine.bed.motors[:] = end_motors
+            machine.set_head_xy(end_head[0], end_head[1])
+            machine.head.z = end_head[2]
