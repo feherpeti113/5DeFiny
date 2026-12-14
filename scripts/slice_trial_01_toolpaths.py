@@ -434,7 +434,8 @@ def load(path, profile, machine, settings, policy):
             'prepared': prepared, 'samples': samples, 'vertices': vertices,
             'faces': np.asarray(prepared.mesh.faces), 'low': vertices.min(axis=0),
             'high': vertices.max(axis=0), 'settings': settings, 'policy': policy,
-            'machine': machine, 'volume_mm3': float(found.surface.volume_mm3 or 0.0),
+            'machine': machine, 'volume_mm3': (None if found.surface.volume_mm3 is None
+                                               else float(found.surface.volume_mm3)),
             'tolerance': gn.contour_tolerance(np.asarray(prepared.mesh.bounds)),
             'unchecked': sorted(x['component'] for x in machine.engine.unchecked),
             'top_mm2': float(top)}

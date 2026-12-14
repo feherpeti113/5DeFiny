@@ -41,6 +41,7 @@ LEVEL, ADAPTIVE, INHERITED, OWN = 'LEVEL', 'ADAPTIVE', 'INHERITED', 'OWN'
 COVERAGE, INTERFACE, THICKNESS, DEPOSITED, OWN_MATERIAL, ORDER, NO_SEPARATION = (
     'COVERAGE', 'INTERFACE', 'THICKNESS', 'DEPOSITED_MATERIAL', 'OWN_MATERIAL', 'NO_ORDER',
     'NO_SEPARATION')
+VOLUME_UNKNOWN = 'MODEL_VOLUME_UNKNOWN'
 SEQUENTIAL = None
 
 
@@ -777,11 +778,16 @@ def search(problem, say=None):
 
 def verdict(summary, volume_mm3, *, hanging_limit_mm2=1.0, coverage=0.98):
     """Reasons why a plan whose toolpath was made and checked cannot be accepted; [] if it can.
-    ``summary``: of ``layer_toolpath.Stack``; ``volume_mm3``: of the model."""
+    ``summary``: of ``layer_toolpath.Stack``; ``volume_mm3``: of the model, None if its surface
+    does not close (then ``VOLUME_UNKNOWN`` instead of a coverage judgement)."""
     out = []
     if summary['layers_unresolved']:
         out.append('UNRESOLVED_SECTIONS')
-    if summary['section_volume_cm3'] * 1000.0 < coverage * volume_mm3 or \
+    if volume_mm3 is None:
+        # A surface that does not close has no volume to compare the sections with: the
+        # coverage is unknown, which is not the same as a coverage proven wrong.
+        out.append(VOLUME_UNKNOWN)
+    elif summary['section_volume_cm3'] * 1000.0 < coverage * volume_mm3 or \
             summary['section_volume_cm3'] * 1000.0 > volume_mm3 / coverage:
         out.append(COVERAGE)
     if summary['lost_islands']:
