@@ -1,0 +1,319 @@
+{
+  "audit_id": "EXMATH-00",
+  "source_version": "2.0.12",
+  "branch": "evolve-03",
+  "head": "a964bdf53374491d0c3baadadefc3285d404700e",
+  "level_definitions": {
+    "L0": "Statikus, determinisztikus számítás vagy mintázás.",
+    "L1": "Generációs keresés jelöltvariációval, fitness-szel és szelekcióval.",
+    "L2": "Már tárolt egyed tényleges újrafelhasználása. Azonos futás folytatása a legszűkebb eset.",
+    "L3": "Korábbi tapasztalat alapján változó keresési stratégia vagy paraméter.",
+    "L4": "Függetlenül validált modellközi tudásátadás."
+  },
+  "verdict": {
+    "default_gui_and_general_headless": "L0",
+    "active_version_evolve_03_optional_cli": "L1 az opt-in keresőben. Az auditált munkafához GATE-0 ütközések tartoznak.",
+    "active_version_travel_optimizer_api": "L2 — szűk E=0 API-út, frissen ellenőrzött elit-visszatöltéssel.",
+    "archived_02a_02b_cli": "L2 — azonos probléma és futás folytatása",
+    "experience_adaptation": "MISSING",
+    "inter_model_transfer": "MISSING",
+    "genetic_learning_for_continuous_simultaneous_extrusion": "MISSING",
+    "scope": "A mentés és a visszatöltés külön bizonyíték. A rögzített hibajavítás, a cache és az elit szülőszelekció L1-es mechanizmus, a modellközi újrafelhasználáshoz saját validáció kell."
+  },
+  "routes": [
+    {
+      "id": "GUI_MAIN_AND_HEADLESS_PANEL",
+      "source_version": "2.0.12",
+      "level": "L0",
+      "validation_status": "IMPLEMENTED",
+      "flow": "main.py → MainWindow → aktív STL és vizuális szeletelés. A headless panel numerikus kalibrációt, állapotmintázást, napló-visszajátszást vagy STL-pózellenőrzést indít.",
+      "sources": [
+        "main.py:6–24",
+        "versions/v2.0.12/source/core/ui/main_window.py:50–70,357–373",
+        "versions/v2.0.12/source/core/ui/headless_panel.py:17–58,151–187"
+      ]
+    },
+    {
+      "id": "GENERAL_HEADLESS",
+      "source_version": "2.0.12",
+      "level": "L0",
+      "validation_status": "IMPLEMENTED",
+      "flow": "--generate: Halton(2,3,5,7,11) → x,y,h,dőlés,azimut → Z1…Z3 → határ/pózütközés → CSV/JSON. A kimenet állapotmintákat tartalmaz. A --calibration és a naplós ág szintén statikus számítás/visszajátszás.",
+      "sources": [
+        "fiveaxis_headless.py:65–111,114–176,667–736,884–945"
+      ]
+    },
+    {
+      "id": "FAST_CUBE_DATA_COLLECTION",
+      "source_version": "2.0.12",
+      "level": "L0",
+      "validation_status": "IMPLEMENTED",
+      "flow": "GUI Fast Cube → ModelJob → FastCubeRecorder → SQLite és futásonkénti JSONL. A KINEMATIC_OK minta UNKNOWN, az aktuátor-/munkatérhatárt túllépő minta UNREACHABLE. A gyors kinematikai gyűjtés címkéi UNVERIFIED és collision_status=NOT_CHECKED.",
+      "sources": [
+        "versions/v2.0.12/source/core/ui/main_window.py:55–61,1396–1414",
+        "versions/v2.0.12/source/core/ui/model_jobs.py:42–97",
+        "versions/v2.0.12/source/core/learning/adapters.py:347–370,442–478,824–864"
+      ]
+    },
+    {
+      "id": "EVOLVE_03_V212",
+      "source_version": "2.0.12",
+      "level": "L1",
+      "validation_status": "PARTIAL",
+      "flow": "scripts/evolve_03.py → aktív SeamProblem → varratvektorok többlépcsős generációs keresése. Minden futás a referencia egyeddel indul. A köztes 5D E=0 pálya a seed-ek baseline() ellenőrzésével adódik. Az elitet a futáson belül mintázza, utána fájlba menti.",
+      "sources": [
+        "scripts/evolve_03.py:20–25,375–383,496–535",
+        "scripts/path_bridge_01b.py:31–42",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:187–215,519–624"
+      ],
+      "campaign_preflight": {
+        "validation_status": "CONFLICT",
+        "reason": "A GATE-0 több szükséges feltétele statikusan hamis az auditált munkafán. A meglévő GATES.json státuszait a későbbi kapuk require() függvénye olvassa, ez nem jelenti egy frissen indított kampány átjutását.",
+        "sources": [
+          "scripts/evolve_03.py:29–33,193–231,249–251,302–311,386–390,560–568",
+          "headless_results/path_bridge_01b/c69fab729cff2435e904/pb01b-eff8fd4283f20d34/BASELINE.json:338"
+        ],
+        "expected_instruction_present": false,
+        "head": "a964bdf53374491d0c3baadadefc3285d404700e",
+        "main_commit": "fa517ef6628741d8cc0699cdfc168e0cf772a738",
+        "path_bridge_01b_peeled_commit": "fa517ef6628741d8cc0699cdfc168e0cf772a738",
+        "collision_sha256_current": "e5415b8d095730db26a2c19cb38325cdfbe83084f6a3f43a3ac0bcfcc196e479",
+        "collision_sha256_saved": "e8c7c27e30cf57d7dfef4020f93a60af82e5ca14dec0aa08cfdea681a6e3e95b",
+        "reproduction": "Forrásfeltételek, git rev-parse és SHA-256 összevetés. A kapu nem futott."
+      },
+      "fresh_targeted_test": "T07 PASS a varratoperátor, elitfelvétel és idegen task elutasítás tesztjein. A teljes kampány UNVERIFIED."
+    },
+    {
+      "id": "EVOLVE_02A_02B_ARCHIVED_RUNNERS",
+      "source_version": "2.0.11",
+      "level": "L2",
+      "validation_status": "LEGACY",
+      "flow": "Külön CLI-k (rögzített archív forrás), folytatható ugyanazon E=0 utazási futás. Ellenőrzik a checkpoint SHA-ját, az optimizer identity/config/problem egyezését. 02B lezárt utazásnál a mentett eredményt olvassa vissza, félbeszakítottnál az elitből folytat.",
+      "sources": [
+        "scripts/evolve_02a.py:40–49,229–233,335–357,390–414",
+        "scripts/evolve_02b.py:41–55,525–529,682–706,738–756",
+        "versions/v2.0.11/source/core/learning/evolve_path.py:1087–1121"
+      ]
+    },
+    {
+      "id": "TRAVEL_OPTIMIZER_V212_API",
+      "source_version": "2.0.12",
+      "level": "L2",
+      "activation": "Közvetlen opt-in API, a v2.0.12 fő GUI/headless és EVOLVE-03 kiértékelő úton nincs folytatott populáció.",
+      "validation_status": "VALIDATED",
+      "flow": "Optimizer.state()/load_state() állapot és elit visszatöltése azonos problémával. Az új optimizer elitje ténylegesen szülőforrás a következő step() hívásnál.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_path.py:1003–1029,1087–1121",
+        "versions/v2.0.12/source/core/learning/test_evolve_path.py:324–349"
+      ],
+      "fresh_targeted_test": "T07 PASS, SmallRun.test_monotone_best_bounded_elite_checkpoint. Az állapot JSON-körút, az elit új objektumba visszatöltése és az idegen identity elvetése igazolt. A teszt visszatöltés után új generációt nem futtat."
+    },
+    {
+      "id": "GLOBAL_ROUTE_M17",
+      "source_version": "2.0.12",
+      "level": "L0",
+      "validation_status": "PARTIAL",
+      "flow": "Külön opt-in út. Admissible sorrendek enumerációja vagy determinisztikus relocate/swap és fix sorrendhez egzakt varrat-DP. Az élő kapu frissen építi és értékeli a pályát. A geometriai optimum keresési térre korlátozott.",
+      "sources": [
+        "scripts/task_math_17.py:165–180",
+        "versions/v2.0.12/source/core/learning/global_route.py:176–194,238–362,459–576"
+      ],
+      "fresh_targeted_test": "T07 PASS, tests/test_global_route.py -v KernelTest (7), a live adapter nem futott."
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "PERSISTENT_POPULATION_STORAGE",
+      "validation_status": "PARTIAL",
+      "conclusion": "02A/B tartós best+elit, counters, history és rövid elutasítás-cache ellenőrzőpont. 03 tartós best+elit és generation metrics. A teljes generáció, minden próbálkozás és minden genotípus története nincs tárolva. A GUI SQLite külön mintatároló.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_path.py:766–782,1087–1094",
+        "scripts/evolve_02a.py:229–233,279–305",
+        "scripts/evolve_02b.py:525–529,618–632",
+        "scripts/evolve_03.py:522–533"
+      ],
+      "observed_artifacts": [
+        "A02_CHECKPOINT",
+        "B02_CHECKPOINT",
+        "E03_ELITE"
+      ],
+      "fresh_targeted_test": "T07 PASS, SmallRun checkpoint-körút. Fájlba mentett régi CLI állapotok olvasással ellenőrizve."
+    },
+    {
+      "id": "RESTORE_PREVIOUS_INDIVIDUALS",
+      "validation_status": "PARTIAL",
+      "conclusion": "02A/B egy kompatibilis, félbeszakított E=0 futás elitjét újra szülőként használja. Az aktív .12 API-ban a visszatöltés frissen tesztelt, a továbblépés forrásútja igazolt. EVOLVE-03 minden szakasza új referenciát épít, mentett elit betöltésére nincs futtatási ág. Új feladatra warm start nincs.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_path.py:774–782,1003–1015,1096–1121",
+        "scripts/evolve_02a.py:335–357",
+        "scripts/evolve_02b.py:682–706",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:519–547",
+        "scripts/evolve_03.py:504–535"
+      ],
+      "fresh_targeted_test": "T07 PASS, core.learning.test_evolve_path.SmallRun.test_monotone_best_bounded_elite_checkpoint."
+    },
+    {
+      "id": "SUCCESS_AND_FAILED_PATH_STORAGE",
+      "validation_status": "PARTIAL",
+      "conclusion": "Az elfogadott best+elit jelöltek megmaradnak, a 03 best tartalmaz lerakási és PathIR adatot. A rejected teljes pálya nem része a 02 checkpointnak (id, ok, lejárat), 03-ban összesített okok vannak. A 02 visszautasított baseline seed kivétel a futási bizonyítékok között. A SQLite pont-/szakaszcímkéket és szomszéd állapotokat tárolhat, a generációs egyedek életútját nem.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_path.py:518–565,1087–1094",
+        "scripts/evolve_02a.py:279–305,362–374",
+        "scripts/evolve_03.py:522–533",
+        "versions/v2.0.12/source/core/learning/database.py:68–119"
+      ]
+    },
+    {
+      "id": "FAILURE_REASON_CLASSIFICATION",
+      "validation_status": "IMPLEMENTED",
+      "conclusion": "Típusozott strukturális, kinematikai, ütközési, anyagi, nem tanúsított, duplikált és elitfelvételi okok. Legacy szövegkulcsszó-osztályozás külön. A lehetséges okok eseményből és szabályokból származnak, gépi osztályozó nincs bekötve.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/records.py:28–79",
+        "versions/v2.0.12/source/core/learning/adapters.py:120–159,427–478",
+        "versions/v2.0.12/source/core/learning/evolve_path.py:619–657,978–1001",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:251–348,565–585"
+      ],
+      "fresh_targeted_test": "T07 idegen STL/profil/folyamat hash elvetése és elitfelvételi okok PASS. Teljes oklefedés UNVERIFIED."
+    },
+    {
+      "id": "MUTATION_OUTCOME_FEEDBACK",
+      "validation_status": "PARTIAL",
+      "conclusion": "Fitness/megvalósíthatóság meghatározza az elitbe kerülést és a következő kör szülőforrását. A 02 sikertelen javítható gyermekének azonos irányú, kisebb újrapróbálása egy rögzített második hullámban történik. A hibastatisztikák nem módosítják az operátorválasztási politikát.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_path.py:978–1084",
+        "versions/v2.0.12/source/core/learning/evolve_operators.py:154–173",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:539–585"
+      ],
+      "fresh_targeted_test": "T07 PASS, Operators.test_repair_halves_the_step és SmallRun.test_monotone_best_bounded_elite_checkpoint."
+    },
+    {
+      "id": "ADAPTIVE_MUTATION_SELECTION",
+      "validation_status": "MISSING",
+      "conclusion": "02: statikus súlyok, választhatósági maszk útpont-/szülőszám alapján, egyszeri 0.5-ös javítás. 03: fix 3,2,2,1.5 súlyok. A számlálók és a hibák alapján történő operátorsúly-tanulás vagy a keresési eloszlás tartós adaptációja hiányzik.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_operators.py:26–75,154–173",
+        "versions/v2.0.12/source/core/learning/evolve_path.py:839–854,978–1083",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:63–64,472–496,565–585"
+      ]
+    },
+    {
+      "id": "UPDATE_LEARNED_WEIGHTS",
+      "validation_status": "MISSING",
+      "conclusion": "EVOLVE-02A/B fixált skaláris súlyai futás előtt felülírhatók. A checkpoint ezt hash-sel rögzíti. 03-ban a skaláris cél az utazási hossz, a hézag csak Pareto-tag. Train/fit, súlyoptimalizálás és tanult modell súlyainak mentése/betöltése nem szerepel az igazolt útvonalakon.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_path.py:665–711,1087–1109",
+        "scripts/evolve_02a.py:203–212",
+        "scripts/evolve_02b.py:449–474",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:48–64,407–423"
+      ]
+    },
+    {
+      "id": "INTER_MODEL_KNOWLEDGE_TRANSFER",
+      "validation_status": "MISSING",
+      "conclusion": "EVOLVE-03 több modellen külön referenciáról indított keresést tartalmaz. A task hash tartalmazza a forrás STL-t, mesh-t, rétegablakot, folyamatot és gépet. Idegen hash cache- és jelölt-ellenőrzés elveti. Nincs közös visszatöltött populáció, modellközi architektúra vagy független transfer-mérés.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:128–169,181–184,350–380",
+        "scripts/evolve_03.py:496–516,560–585",
+        "versions/v2.0.12/source/core/learning/test_evolve_deposition.py:117–156"
+      ],
+      "fresh_targeted_test": "T07 PASS, test_foreign_stl_profile_process_hash_is_rejected. Az elkülönítést igazolja."
+    },
+    {
+      "id": "MACHINE_PROFILE_SCOPED_EXPERIENCE",
+      "validation_status": "PARTIAL",
+      "conclusion": "A minta-, futás- és jelöltazonosság gép-, világ-, profil-, szabály- és/vagy forráshash szerint kötött. A teljes evaluator a világot is hasheli, FAST-CUBE üres fedettség és collision-not-checked világjelölő. lookup_verified API csak egyező érvényes/ellenőrzött mintát ad, generációs vagy alapértelmezett tervező fogyasztó nem azonosított.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/database.py:56–119,305–356,532–542",
+        "versions/v2.0.12/source/core/learning/adapters.py:63–83,359–370",
+        "versions/v2.0.12/source/core/learning/evolve_path.py:247–271",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:151–169"
+      ],
+      "fresh_targeted_test": "T07 PASS, ConfigChangeTests.test_geometry_change_invalidates_reuse."
+    },
+    {
+      "id": "INDEPENDENT_LEARNING_VALIDATION",
+      "validation_status": "PARTIAL",
+      "conclusion": "Tanulási adatelőkészítésben determinisztikus 70/15/15 split (seeded SHA-256, path_group vagy run/block), ±1 szomszédcellák és azonos hash karanténja. Eligibility a címke, friss konfig és bizonyítékszint alapján, collision readiness minimum 30/címke/split. EVOLVE-03 friss azonos modellű reverify mérnöki ellenőrzés. Külön tanított modell, független held-out teljesítmény és E>0 fizikai transzfer validáció hiányzik.",
+      "sources": [
+        "versions/v2.0.12/source/core/learning/preparation.py:138–226",
+        "versions/v2.0.12/source/core/learning/eligibility.py:38–94,163–205",
+        "versions/v2.0.12/source/core/learning/evolve_deposition.py:627–642",
+        "scripts/evolve_03.py:513–555"
+      ],
+      "fresh_targeted_test": "T07 PASS, PreparationTests.test_split_has_no_leakage_and_is_deterministic. Független tanulási kimenet UNVERIFIED."
+    },
+    {
+      "id": "LIVE_SAMPLE_DATABASE_WAL_VIEW",
+      "validation_status": "UNVERIFIED",
+      "conclusion": "A meglévő 21 282 021 376 bájtos SQLite és a 110 201 792 bájtos WAL jelen van. Az írásmentes mode=ro&immutable=1 pillanatkép lekérdezése database disk image is malformed hibával tért vissza. Az immutable megnyitás figyelmen kívül hagyja a WAL-t. A teljes, WAL-lal együtt olvasott adatállomány integritása, címkeeloszlása és train readiness állapota ebből nem állapítható meg.",
+      "sources": [
+        "versions/v2.0.12/source/core/ui/main_window.py:55–61",
+        "versions/v2.0.12/source/core/learning/database.py:208–221"
+      ],
+      "method": "Python sqlite3 URI immutable, SELECT name FROM sqlite_schema. Bounded sémaolvasás. Adatbázis- és journal-módosítás nem történt."
+    }
+  ],
+  "observed_artifacts": [
+    {
+      "id": "A02_CHECKPOINT",
+      "path": "headless_results/evolve_02a/c69fab729cff2435e904/ev2a-17218d43bdb150c8597a/checkpoint.json",
+      "observation": "JSON olvasva, generation=13, 3 elittag, 31 reject cache bejegyzés, profil config-v1.2.",
+      "provenance": "Meglévő archív futás kimenete. A régi futás újraindítása nem képezte a friss audit tesztjét."
+    },
+    {
+      "id": "B02_CHECKPOINT",
+      "path": "headless_results/evolve_02b/c69fab729cff2435e904/ev2b-195ececa6f1c43a3/plans/p2b-a1d7ff3f09edaf53/travels/T0/checkpoint.json",
+      "observation": "JSON olvasva, generation=13, 1 elittag, 68 reject cache bejegyzés, profil config-v1.2.",
+      "provenance": "Meglévő archív futás kimenete."
+    },
+    {
+      "id": "E03_ELITE",
+      "path": "headless_results/evolve_03/c69fab729cff2435e904/ev3-81380b430bad92a9/runs/torus_b30_p3/ELITE_INDEX.json",
+      "observation": "JSON olvasva, cap/members/best, 1 elittag, varratvektor [63,63].",
+      "provenance": "Meglévő futás fájlja, friss futásbizonyítékként nem számít."
+    },
+    {
+      "id": "EXTERNAL_POPULATION",
+      "path": "fiveaxis-p1-populacio1.json",
+      "observation": "fiveaxis-travel-population v1, generation=1, négy 5D travel jelölt.",
+      "validation_status": "UNVERIFIED",
+      "provenance": "Munkafa felhasználói fájl. A fájlnév és formátumjelölő alapján nem található aktív beolvasó. Az export és lehetséges külső fogyasztó eredete nem igazolható."
+    },
+    {
+      "id": "EXTERNAL_LAYER_SEQUENCE",
+      "path": "fiveaxis-retegek1_30D.json",
+      "observation": "sequence_id/complete/params/layers, 60 réteg.",
+      "validation_status": "UNVERIFIED",
+      "provenance": "Munkafa felhasználói fájl. A fájlnévnek nincs azonosított aktív fogyasztója."
+    }
+  ],
+  "verification": {
+    "import_probe": {
+      "status": "VALIDATED",
+      "command_description": "PYTHONDONTWRITEBYTECODE=1 .venv-dev/bin/python -B, futtatónként izolált runpy.run_path(path, run_name=\"exmath_import_probe\"), majd sys.modules modulok __file__ vizsgálata (exit 0).",
+      "result": "EVOLVE-02A/B ténylegesen v2.0.11 evolve_path/evolve_operators/motion_5d modulokat importál, 02B evolve_layer_travel is .11. EVOLVE-03 ugyanezek .12 ágát importálja. A szkriptek main() kapui nem futottak."
+    },
+    "source_identity": {
+      "evolve_path_both_sha256": "bac37b80391dd6565f0821530b9ad483a096225e60a831ee5101c669c8cd27ff",
+      "evolve_operators_both_sha256": "a15abb0d8d1eba30d7874a12ae1c2bbce7f1ae19ba2db72efbac0cddeff637a7",
+      "evolve_layer_travel_v211_sha256": "505d7562eea4f311cd8169f66311fd468c9df55246f2903f0dccf8a08e0946ca",
+      "evolve_layer_travel_v212_sha256": "77cc34e896bed4f543f87c4e13b423a9a71321e58017eb4192ac39d56edbdbb2"
+    },
+    "targeted_tests": {
+      "reference": "EXMATH-00_DEPENDENCIES.json:test_runs:T07",
+      "result": "15 PASS (7 M17 kernel + 8 EVOLVE operátor, checkpoint, elit, foreign task és EVOLVE-01 profil/split).",
+      "unit_test_scope": [
+        "versions/v2.0.12/source/core/learning/test_evolve_path.py:290–349",
+        "versions/v2.0.12/source/core/learning/test_evolve_deposition.py:117–195",
+        "versions/v2.0.12/source/core/learning/test_learning_db.py:301–330,586–611",
+        "tests/test_global_route.py:50–199"
+      ],
+      "unverified": [
+        "Teljes EVOLVE-03 kampány és tényleges gépműködés.",
+        "Archive .11 CLI SIGINT → process restart → folytatás friss újrafuttatása.",
+        "Élő SQLite/WAL teljes integritás, model training és held-out transfer.",
+        "Mentett állapot visszatöltése utáni generáció friss futtatása ugyanazon .12 travel problémán."
+      ]
+    }
+  }
+}

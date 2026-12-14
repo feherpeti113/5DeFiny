@@ -1,0 +1,4215 @@
+{
+  "task": "TASK-EXMATH-00",
+  "version": "2.0.12",
+  "branch": "evolve-03",
+  "head": "a964bdf53374491d0c3baadadefc3285d404700e",
+  "date": "2026-11-30",
+  "status_legend": {
+    "VALIDATED": "A megnevezett szoftveres tartományban friss célzott futással igazolt.",
+    "IMPLEMENTED": "A vizsgált úton élő, forrással igazolt implementáció.",
+    "PARTIAL": "A kért képesség egy része létezik.",
+    "MODIFY": "Meglévő elem szerződése vagy bekötése módosítandó.",
+    "MISSING": "A kért tartományhoz releváns implementáció nem található.",
+    "CONFLICT": "Eltérő hatály vagy egymásnak ellentmondó definíció.",
+    "LEGACY": "Régi út vagy régi szerződés; az elérhetőséget bizonyító él külön szerepel.",
+    "UNVERIFIED": "A megnevezett állításhoz nincs elég bizonyíték.",
+    "UNUSED": "Definiált, vizsgált célra fogyasztó nélkül.",
+    "DUPLICATE": "Azonos jelentéshez több definíciós hely."
+  },
+  "mode": "READ_ONLY",
+  "scope_note": "A forrásbizonyíték az auditált munkafára vonatkozik. A fejlesztési sorrend a függőségek egyik topologikus rendezése. A C08 és a G csoport az A–F leltárt egészíti ki.",
+  "source_notes": [
+    "A MISSING sorok szomszédos vagy korlátozó forráshelyei a funkcióleltár határát dokumentálják.",
+    "A VALIDATED az adott szűk szoftveres szerződésre vonatkozik. A tesztek nem minősítik a fizikai gépet vagy a vezérlőkövetést.",
+    "PARTIAL, CONFLICT vagy MISSING sorban a fresh_result VALIDATED a megnevezett részfunkcióra vagy megtagadásra vonatkozik.",
+    "A DEPENDENCIES.json test_runs mezője rögzíti a parancsokat és eredményeket."
+  ],
+  "categories": {
+    "A": "Geometria",
+    "B": "Extrúzió",
+    "C": "Pályamatematika",
+    "D": "Kinematika",
+    "E": "Ütközés",
+    "F": "Lerakási technológia",
+    "G": "Generáció és tanulás"
+  },
+  "math_evidence_count": 51,
+  "math_evidence": [
+    {
+      "function_id": "A01",
+      "category_id": "A",
+      "topic": "STL és háló",
+      "status": "VALIDATED",
+      "activation": "GUI és könyvtár, a headless STL-burkoló külön betöltővel",
+      "algorithm": "Bináris/ASCII STL. Orientált háromszögek beolvasása, skálázott élkeresztszorzattal nulla terület szűrése, pontos csúcsegyesítés és duplikált indexhármasok kiszűrése. z ← z − z_min.",
+      "inputs": "STL útvonal és koordináták",
+      "outputs": "trimesh.Trimesh, csúcs- és lapindexek",
+      "coordinate_frame": "bemeneti modell → Z=0 modell",
+      "units": "mm",
+      "numerical_tolerance": "pontos koordinátaazonosság, skálázott keresztszorzat ≠ 0",
+      "validity_domain": "Véges, legalább egy használható háromszög és pozitív Z-terjedelem.",
+      "dependencies": "numpy, trimesh, slicer.normalize_mesh_to_bed",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/mesh_io.py",
+          "line": 19
+        },
+        {
+          "file": "versions/v2.0.12/source/core/mesh_io.py",
+          "line": 41
+        },
+        {
+          "file": "versions/v2.0.12/source/core/mesh_io.py",
+          "line": 69
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 54
+        },
+        {
+          "file": "versions/v2.0.12/source/core/ui/model_jobs.py",
+          "line": 29
+        },
+        {
+          "file": "fiveaxis_headless.py",
+          "line": 315
+        }
+      ],
+      "existing_tests": [
+        "tests/test_stl_import_regression.py::StlImportRegression"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Bináris/ASCII STL, több solid és érvénytelen mesh. A headless alternatív loaderre nincs önálló friss teszt.",
+        "evidence": [
+          {
+            "run_id": "T01",
+            "command_id": "stl",
+            "outcome": "PASS",
+            "matched_tests": [
+              "tests.test_stl_import_regression.StlImportRegression.test_ascii_stl_import_and_slice",
+              "tests.test_stl_import_regression.StlImportRegression.test_binary_stl_import_and_slice",
+              "tests.test_stl_import_regression.StlImportRegression.test_collinear_triangles_with_nonzero_height_are_rejected",
+              "tests.test_stl_import_regression.StlImportRegression.test_missing_stl_is_explained",
+              "tests.test_stl_import_regression.StlImportRegression.test_multiple_ascii_solids_keep_their_relative_positions",
+              "tests.test_stl_import_regression.StlImportRegression.test_multiple_solid_stl_import_is_combined",
+              "tests.test_stl_import_regression.StlImportRegression.test_nonfinite_binary_coordinates_are_rejected_before_mesh_processing",
+              "tests.test_stl_import_regression.StlImportRegression.test_partial_ascii_input_is_rejected_even_after_a_valid_solid",
+              "tests.test_stl_import_regression.StlImportRegression.test_surface_without_z_height_is_rejected",
+              "tests.test_stl_import_regression.StlImportRegression.test_wrong_format_is_explained"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "A02",
+      "category_id": "A",
+      "topic": "Háromszögindexelés",
+      "status": "VALIDATED",
+      "activation": "kalibrációs raszter és planáris API",
+      "algorithm": "Kötegelt intervallumindex, z_min ≤ z+ε és z_max ≥ z−ε. Eredeti sorrend, túl nagy indexnél egzakt lineáris visszaesés.",
+      "inputs": "háromszög- és lekérdezési Z-intervallumok",
+      "outputs": "metsző jelöltek forrásindexei",
+      "coordinate_frame": "modell, relatív Z a planáris slicerben",
+      "units": "mm, index",
+      "numerical_tolerance": "planárisan ε=min(0,1·max(10⁻⁷·kiterjedés,10⁻⁸ mm),h/4). Index pontos összehasonlítás",
+      "validity_domain": "Véges rendezett jelöltintervallumok. Alap tárolási küszöb 2²⁴ bejegyzés.",
+      "dependencies": "NumPy, ZIntervalIndex, slicer, calibration",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/triangle_index.py",
+          "line": 30
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/triangle_index.py",
+          "line": 42
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 808
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 821
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/calibration.py",
+          "line": 253
+        }
+      ],
+      "existing_tests": [
+        "tests/test_triangle_index.py::KernelTest",
+        "tests/test_triangle_index.py::SlicerIntegrationTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Intervallumkernel és jelöltsorrend határesetekkel.",
+        "evidence": [
+          {
+            "run_id": "T01",
+            "command_id": "triangle",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelTest.test_boundaries_at_tolerance_and_ulp",
+              "__main__.KernelTest.test_empty_inputs_and_no_hit",
+              "__main__.KernelTest.test_fallbacks_are_exact",
+              "__main__.KernelTest.test_fixed_seed_randomized_against_exhaustive",
+              "__main__.KernelTest.test_repeated_reversed_and_random_query_orders",
+              "__main__.KernelTest.test_shape_errors",
+              "__main__.KernelTest.test_stats_and_memory",
+              "__main__.KernelTest.test_thin_and_large_coordinates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "A03",
+      "category_id": "A",
+      "topic": "Modellazonosság és geometriai cache",
+      "status": "VALIDATED",
+      "activation": "GUI referencia-szelet, PATH és M18–M20 csomag",
+      "algorithm": "SHA-256 külön fájl-, reprezentáció-, orientált kanonikus háló- és kontextusazonossággal. Szeletkulcs = mesh-hash, teljes síkállapot, tolerancia, dőlési korlát és algoritmus. LRU integritásellenőrzéssel.",
+      "inputs": "rendezett csúcs/lap tömbök, egység, transzformáció, paraméterek, sík",
+      "outputs": "hash, hit/miss, másolatban adott SliceResult",
+      "coordinate_frame": "az aktuális számítási modellkeret",
+      "units": "mm és dimenziótlan digest",
+      "numerical_tolerance": "le C-order float64/int64. Pontos bájtok, nincs geometriai kerekítés. Alap LRU 4096",
+      "validity_domain": "Pontos véges konverzió és érvényes index. M18 külön rétegazonosságot használ.",
+      "dependencies": "mesh_identity, reference_layer_sequence.SliceCache, reference_plane_slicing",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/mesh_identity.py",
+          "line": 41
+        },
+        {
+          "file": "versions/v2.0.12/source/core/mesh_identity.py",
+          "line": 73
+        },
+        {
+          "file": "versions/v2.0.12/source/core/mesh_identity.py",
+          "line": 96
+        },
+        {
+          "file": "versions/v2.0.12/source/core/mesh_identity.py",
+          "line": 147
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/reference_layer_sequence.py",
+          "line": 261
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/reference_layer_sequence.py",
+          "line": 355
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 397
+        },
+        {
+          "file": "versions/v2.0.12/source/core/ui/reference_plane_preview.py",
+          "line": 904
+        }
+      ],
+      "existing_tests": [
+        "tests/test_model_identity.py::FingerprintTests",
+        "tests/test_model_identity.py::SequenceIdentityTests",
+        "tests/test_slice_cache_identity.py"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Geometriaazonossági ellenpéldák és idegen szeletbizonyíték. A GUI közvetlen eseményút külön nem futott.",
+        "evidence": [
+          {
+            "run_id": "T01",
+            "command_id": "identity",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.FingerprintTests.test_ascii_and_binary_files_differ_with_identical_geometry",
+              "__main__.FingerprintTests.test_cavity_and_solid_have_different_identity_at_same_aabb",
+              "__main__.FingerprintTests.test_deleting_one_face_changes_both_fingerprints",
+              "__main__.FingerprintTests.test_duplicated_face_multiplicity_changes_both_fingerprints",
+              "__main__.FingerprintTests.test_face_order_affects_representation_but_preserves_geometry",
+              "__main__.FingerprintTests.test_fingerprints_are_stable_in_separate_python_processes",
+              "__main__.FingerprintTests.test_internal_geometry_moves_without_changing_aabb",
+              "__main__.FingerprintTests.test_native_and_foreign_dtype_byte_order_and_layout",
+              "__main__.FingerprintTests.test_nonfinite_coordinates_are_rejected",
+              "__main__.FingerprintTests.test_one_face_orientation_changes_both_fingerprints",
+              "__main__.FingerprintTests.test_one_ulp_vertex_change_is_not_rounded_away",
+              "__main__.FingerprintTests.test_prepared_mesh_cannot_reuse_identity_for_mutated_geometry",
+              "__main__.FingerprintTests.test_rotation_changes_an_asymmetric_mesh",
+              "__main__.FingerprintTests.test_same_extents_with_convex_and_box_geometry",
+              "__main__.FingerprintTests.test_same_stl_loads_repeatedly_with_the_same_identity",
+              "__main__.FingerprintTests.test_scaling_changes_mesh_identity",
+              "__main__.FingerprintTests.test_stl_rename_preserves_bytes_and_model_content",
+              "__main__.FingerprintTests.test_translation_changes_a_mesh_in_the_computation_frame",
+              "__main__.FingerprintTests.test_units_transform_and_parameters_participate_in_context",
+              "__main__.SequenceIdentityTests.test_an_immutable_mesh_is_fingerprinted_once_for_multiple_layers",
+              "__main__.SequenceIdentityTests.test_archived_deposition_record_requires_explicit_historical_read",
+              "__main__.SequenceIdentityTests.test_archived_travel_record_remains_readable_but_cannot_bind_to_new_model",
+              "__main__.SequenceIdentityTests.test_cache_recomputes_a_foreign_slice_under_a_current_key",
+              "__main__.SequenceIdentityTests.test_distinct_model_cannot_reuse_evidence_with_unchanged_selected_contour",
+              "__main__.SequenceIdentityTests.test_layer_cache_separates_content_and_ignores_presentation_label",
+              "__main__.SequenceIdentityTests.test_missing_sequence_fingerprint_is_unverifiable",
+              "__main__.SequenceIdentityTests.test_path_bridge_refuses_different_mesh_at_identical_aabb",
+              "__main__.SequenceIdentityTests.test_path_bridge_refuses_forged_sequence_context",
+              "__main__.SequenceIdentityTests.test_path_bridge_rejects_a_foreign_slice_in_a_matching_sequence"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "A04",
+      "category_id": "A",
+      "topic": "Felületi normálisok",
+      "status": "PARTIAL",
+      "activation": "referenciasík és M18. Planáris pályához külön eszközirány",
+      "algorithm": "Háromszöglapra normalizált élkeresztszorzat az M18 sima profil diagnosztikájához. Referenciasík saját n, M18 n=(-∇φ,1)/‖(-∇φ,1)‖. Lokális centroid iránya a planáris eszközirány-heurisztikában.",
+      "inputs": "hálóélek, referencia-sík paraméterei, φ foltmeredeksége, pályapontok",
+      "outputs": "lap-, referencia- vagy rétegnormális, szerszámtengely",
+      "coordinate_frame": "modell",
+      "units": "egységvektor, fok",
+      "numerical_tolerance": "eszközirány centroid-küszöb 10⁻⁹ mm. M18 irány egységtolerancia 10⁻¹²",
+      "validity_domain": "Érvényes sík/lap. M18 a csomóvonalak két oldalán külön normálist ad. Általános simított mesh-normálmezőre nem találtam élő pályafogyasztót.",
+      "dependencies": "reference_plane_slicing, nonplanar_layers, slicer",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/reference_plane_slicing.py",
+          "line": 141
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 349
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 550
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 973
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 272
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_layers.py::RidgeBoxTest",
+        "tests/test_reference_plane_slicing.py::PlaneSystemTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Az M18 foltnormálisai a tesztfelületeken.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "layers",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.RidgeBoxTest.test_analytic_areas_lengths_corners_and_normals",
+              "__main__.RidgeBoxTest.test_schedule_is_m01_mid_slab",
+              "__main__.RidgeBoxTest.test_spacing_is_not_normal_thickness"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "A05",
+      "category_id": "A",
+      "topic": "Felületi görbület és modellfalvastagság",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "A kódban található p″-korlát görbeszakaszra, a réteg- és foltnormál-vastagság lerakási geometriára vonatkozik. A felületi főgörbületekhez és az átellenes modellfalak távolságához nem találtam számítást.",
+      "inputs": "vizsgálandó mesh és felületi minták",
+      "outputs": "főgörbület és modellfalvastagság hiányzik",
+      "coordinate_frame": "modell",
+      "units": "1/mm és mm",
+      "numerical_tolerance": "nincs ilyen tolerancia",
+      "validity_domain": "Általános háló, vékony fal és üreg nincs igazolva.",
+      "dependencies": "szomszédos, eltérő funkciók: path_subdivision, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 15
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 288
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "A06",
+      "category_id": "A",
+      "topic": "Mediális tengely, vázgráf, elágazások",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "Van mesh él-összefüggőség, kontúrgraf és route precedencia. Térfogati mediális tengely, modellváz, csomóponti rangsorolás vagy vázból levezetett elágazó szálpálya nem azonosítható.",
+      "inputs": "háló/anyagdomén",
+      "outputs": "váz, ágak és lokális sugár hiányzik",
+      "coordinate_frame": "modell",
+      "units": "mm és gráfindex",
+      "numerical_tolerance": "nincs",
+      "validity_domain": "Üregek, változó szelvény és ágcsatlakozás nincs térfogati vázzal kezelve.",
+      "dependencies": "szomszédos: path.analyze_mesh, planar_contours, global_route",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/path.py",
+          "line": 151
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/planar_contours.py",
+          "line": 223
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 400
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "A07",
+      "category_id": "A",
+      "topic": "SDF és geodetikus távolság",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "Síkhoz d=(p−o)·n előjeles, M18 magasságfelülethez (u,z) profilpoligonra vett euklideszi minimum előjel nélküli. Mesh belső/külső SDF és felület menti geodetikus keresés nem azonosítható.",
+      "inputs": "sík/foltprofil és mintapontok",
+      "outputs": "sík- vagy rétegdiagnosztikai távolság. Modell-SDF és geodetika hiányzik",
+      "coordinate_frame": "modell és (u,z) profil",
+      "units": "mm",
+      "numerical_tolerance": "M18 a foltpár-becslésnél 10⁻⁹·max(1,|gap|) mm ellenőrzési engedmény",
+      "validity_domain": "Sík vagy egy vetületi iránytól függő magasságmező. a rétegköz eltérése nem falvastagság.",
+      "dependencies": "reference_plane_slicing, nonplanar_layers",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/reference_plane_slicing.py",
+          "line": 164
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 1059
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 1086
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_layers.py::RidgeBoxTest::test_spacing_is_not_normal_thickness"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "M18 távolságdiagnosztika. Modell-SDF és geodetika hiányzik.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "layers",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.RidgeBoxTest.test_spacing_is_not_normal_thickness"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "B01",
+      "category_id": "B",
+      "topic": "Rétegmagasság és szálszélesség",
+      "status": "VALIDATED",
+      "activation": "kalibrációs raszter, planáris API és M19",
+      "algorithm": "M01 középréteg: h_eff=min(h,H−k·h), közép k·h+h_eff/2. M19 folton h_n=(b_hi−b_lo)/√(1+m²), a szélesség adott, állandó beállítás.",
+      "inputs": "modell Z-extremum, nominális rétegvastagság és width. M18 folt és M01 slab",
+      "outputs": "rétegszint, geometriai/bead vastagság, szélesség",
+      "coordinate_frame": "modell Z, illetve lokális foltnormális",
+      "units": "mm",
+      "numerical_tolerance": "planáris utolsó álréteg: 2 ULP vagy pontos decimális rács, relatív plafon √ULP(1). M19 explicit offsethez nincs slab",
+      "validity_domain": "Pozitív véges h,w. M19 az M01_MID_SLAB menetrendet fogadja.",
+      "dependencies": "slicer, calibration, nonplanar_layers, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 682
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 716
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/calibration.py",
+          "line": 46
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/calibration.py",
+          "line": 220
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 263
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 288
+        }
+      ],
+      "existing_tests": [
+        "tests/test_planar_layer_height.py",
+        "tests/test_nonplanar_deposition.py::SlabThicknessTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Tört utolsó réteg és foltonkénti normálvastagság.",
+        "evidence": [
+          {
+            "run_id": "T02",
+            "command_id": "slabs",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.PlanarLayerHeightTests.test_a_full_step_cannot_be_discarded_as_ulp_noise",
+              "__main__.PlanarLayerHeightTests.test_aligned_midpoint_between_adjacent_large_z_coordinates",
+              "__main__.PlanarLayerHeightTests.test_bed_alignment_preserves_relative_centers_and_extrusion",
+              "__main__.PlanarLayerHeightTests.test_decimal_multiples_do_not_create_phantom_layers",
+              "__main__.PlanarLayerHeightTests.test_exact_decimal_multiple_does_not_slice_an_extra_plane",
+              "__main__.PlanarLayerHeightTests.test_invalid_layer_and_mesh_heights_are_rejected",
+              "__main__.PlanarLayerHeightTests.test_nonfinite_numeric_parameters_are_rejected",
+              "__main__.PlanarLayerHeightTests.test_partial_midpoint_is_used_for_the_mesh_intersection",
+              "__main__.PlanarLayerHeightTests.test_partial_top_infill_and_travel",
+              "__main__.PlanarLayerHeightTests.test_quarter_millimeter_height_table",
+              "__main__.PlanarLayerHeightTests.test_real_stl_and_csv_preserve_partial_layer",
+              "__main__.PlanarLayerHeightTests.test_small_real_remainder_is_retained",
+              "__main__.PlanarLayerHeightTests.test_subnanometer_remainder_and_standalone_thin_mesh",
+              "__main__.PlanarLayerHeightTests.test_total_prism_perimeter_volume_matches_analytic_model"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SlabThicknessTest.test_explicit_offsets_have_no_slab",
+              "__main__.SlabThicknessTest.test_near_valley_knot_distance_counterexample",
+              "__main__.SlabThicknessTest.test_normal_thickness_is_patch_local",
+              "__main__.SlabThicknessTest.test_partial_slab_and_unequal_centre_spacing"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "B02",
+      "category_id": "B",
+      "topic": "Keresztmetszeti modellek",
+      "status": "CONFLICT",
+      "activation": "M06 planáris/raster és M19. PATH-BRIDGE történeti szerződés",
+      "algorithm": "M06: téglalap wh, lekerekített (w−h)h+πh²/4. PATH-BRIDGE külön téglalap-számítással és eltérő azonosítóval. M19 térbeli burkolója lekerekített anyagmodellnél is téglaprizma.",
+      "inputs": "szélesség, magasság, modellazonosító, eltérésengedmény",
+      "outputs": "A, bead és azonosító",
+      "coordinate_frame": "lokális keresztmetszet",
+      "units": "mm, mm²",
+      "numerical_tolerance": "rounded h≤w+engedmény és engedmény ≤10⁻⁹w. Z-kerekítési engedmény legfeljebb 4 ULP eredetű",
+      "validity_domain": "Pozitív véges h,w, kerekített modellnél vékonyabb vagy kör keresztmetszet.",
+      "dependencies": "extrusion_math, deposition_process, deposition_geometry, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/extrusion_math.py",
+          "line": 36
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/extrusion_math.py",
+          "line": 79
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_process.py",
+          "line": 16
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_process.py",
+          "line": 236
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 515
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 913
+        }
+      ],
+      "existing_tests": [
+        "tests/test_extrusion_math.py::KernelMatrixTests",
+        "tests/test_nonplanar_deposition.py::AnalyticBeadTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Két M06 képlet és M19/PATH planáris redukció. Az eltérő szerződés forrásból következik.",
+        "evidence": [
+          {
+            "run_id": "T03",
+            "command_id": "extrude",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelMatrixTests.test_area_tends_to_zero_with_height",
+              "__main__.KernelMatrixTests.test_full_matrix_against_independent_reference",
+              "__main__.KernelMatrixTests.test_h_above_w_is_never_clamped",
+              "__main__.KernelMatrixTests.test_height_equal_width_is_a_disc",
+              "__main__.KernelMatrixTests.test_invalid_inputs_are_rejected",
+              "__main__.KernelMatrixTests.test_linearity_inverse_square_and_volume_identity",
+              "__main__.KernelMatrixTests.test_rectangular_reproduces_the_historical_formula_bitwise",
+              "__main__.KernelMatrixTests.test_rounded_never_exceeds_rectangle_and_is_positive",
+              "__main__.KernelMatrixTests.test_splitting_a_segment_keeps_the_material"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.AnalyticBeadTest.test_planar_reduction_matches_path_bridge_process_model",
+              "__main__.AnalyticBeadTest.test_task_example_volume_e_and_frame",
+              "__main__.AnalyticBeadTest.test_three_d_length_not_parameter_length",
+              "__main__.AnalyticBeadTest.test_travel_and_transition_carry_no_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "B03",
+      "category_id": "B",
+      "topic": "Extrúziós térfogat és filamentadagolás",
+      "status": "VALIDATED",
+      "activation": "GUI/headless kalibrációs raszter, planáris API, külön M19/PATH",
+      "algorithm": "A_f=π(d_f/2)². V=A·L. ΔE=V/A_f. a planáris/raster pontok kumulatív E-t hordoznak, travel anyagnövekménye 0. M19 csak elfogadott beaden növeli E-t és V-t.",
+      "inputs": "d_f,w,h, L, extrúziós művelet és modell",
+      "outputs": "A_f,V,ΔE,kumulatív E",
+      "coordinate_frame": "geometriai pályamérték",
+      "units": "mm², mm³, mm filament",
+      "numerical_tolerance": "véges L≥0. Téglalapnál történeti szorzási sorrend",
+      "validity_domain": "Állandó keresztmetszetű mintaszakasz. Vezérlőadagolás és kalibrált anyag nem igazolt.",
+      "dependencies": "extrusion_math, calibration, slicer, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/extrusion_math.py",
+          "line": 72
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/extrusion_math.py",
+          "line": 125
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/calibration.py",
+          "line": 275
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 875
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 910
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 939
+        }
+      ],
+      "existing_tests": [
+        "tests/test_extrusion_math.py::KernelMatrixTests",
+        "tests/test_nonplanar_deposition.py::AnalyticBeadTest",
+        "tests/test_extrusion_math.py::GeneratorIntegrationTests"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Analitikus anyagmennyiség és travel E=0 a kiválasztott fixture-ökön.",
+        "evidence": [
+          {
+            "run_id": "T03",
+            "command_id": "extrude",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelMatrixTests.test_area_tends_to_zero_with_height",
+              "__main__.KernelMatrixTests.test_full_matrix_against_independent_reference",
+              "__main__.KernelMatrixTests.test_h_above_w_is_never_clamped",
+              "__main__.KernelMatrixTests.test_height_equal_width_is_a_disc",
+              "__main__.KernelMatrixTests.test_invalid_inputs_are_rejected",
+              "__main__.KernelMatrixTests.test_linearity_inverse_square_and_volume_identity",
+              "__main__.KernelMatrixTests.test_rectangular_reproduces_the_historical_formula_bitwise",
+              "__main__.KernelMatrixTests.test_rounded_never_exceeds_rectangle_and_is_positive",
+              "__main__.KernelMatrixTests.test_splitting_a_segment_keeps_the_material",
+              "__main__.GeneratorIntegrationTests.test_csv_states_the_model",
+              "__main__.GeneratorIntegrationTests.test_default_is_rectangular_and_explicit_rectangular_is_identical",
+              "__main__.GeneratorIntegrationTests.test_models_change_only_the_material",
+              "__main__.GeneratorIntegrationTests.test_raster_uses_the_same_kernel",
+              "__main__.GeneratorIntegrationTests.test_rounded_rejects_layers_thicker_than_the_strand"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.AnalyticBeadTest.test_planar_reduction_matches_path_bridge_process_model",
+              "__main__.AnalyticBeadTest.test_task_example_volume_e_and_frame",
+              "__main__.AnalyticBeadTest.test_three_d_length_not_parameter_length",
+              "__main__.AnalyticBeadTest.test_travel_and_transition_carry_no_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "B04",
+      "category_id": "B",
+      "topic": "Modellhez viszonyított térbeli szálhossz",
+      "status": "PARTIAL",
+      "activation": "M19 fix folt. EVOLVE/M20 relatív mozgás diagnosztika",
+      "algorithm": "Planárisan L=‖ΔXY‖, M19-ben a modellkeretbe emelt középvonalon L=‖Δxyz‖. Forgó asztalnál az EVOLVE mintázott inverz transzformációból összegez húrokat, M20 ezt E=0 mozgáson diagnosztizálja.",
+      "inputs": "pályaélek, q(u), asztalpóz és fix TCP",
+      "outputs": "hossz és mintázott helyi TCP",
+      "coordinate_frame": "modell, asztal, gép",
+      "units": "mm",
+      "numerical_tolerance": "a mintázott hosszhoz nincs globális hibakorlát. Fix folt egyenes",
+      "validity_domain": "Fix réteg/folt és E=0 vizsgálat igazolható. E>0 forgó asztalnál osztott relatív ívhossz-integrálás hiányzik.",
+      "dependencies": "slicer, nonplanar_deposition, evolve_path, nonplanar_motion",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 879
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 515
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 411
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 312
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::AnalyticBeadTest::test_three_d_length_not_parameter_length",
+        "tests/test_nonplanar_motion.py::SimultaneousMotionTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "M19 szálhossz és rotáló E=0 TCP-diagnosztika.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.AnalyticBeadTest.test_three_d_length_not_parameter_length"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SimultaneousMotionTest.test_rotation_with_material_is_unresolved_and_blocks",
+              "__main__.SimultaneousMotionTest.test_simultaneous_travel_without_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "B05",
+      "category_id": "B",
+      "topic": "Változó keresztmetszet",
+      "status": "PARTIAL",
+      "activation": "önálló M12 integrátor és diszkrét vastagság",
+      "algorithm": "V=∫A(t)‖p′(t)‖dt adaptív Simpson. Valós generátorok állandó sectiont használnak réteg- vagy foltszakaszon, eltérő h lehetséges diszkréten.",
+      "inputs": "derivative, area callable, t0,t1,d, abs_tol, rel_tol, breakpoints",
+      "outputs": "V és E, konvergencia/hibabecslés",
+      "coordinate_frame": "a hívó lokális modellkerete",
+      "units": "mm³, mm filament",
+      "numerical_tolerance": "max(abs_tol,rel_tol·|érték|), 20 000 eval, mélység 50 alap. Simpson-hiba becslés",
+      "validity_domain": "Véges nemnegatív A(t), darabonként kellően sima. Keskeny fel nem mintázott esemény kimaradhat. Beépített folyamatos w(s), h(s) hiányzik.",
+      "dependencies": "adaptive_integration, extrusion_math, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/adaptive_integration.py",
+          "line": 67
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/adaptive_integration.py",
+          "line": 201
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/adaptive_integration.py",
+          "line": 365
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/adaptive_integration.py",
+          "line": 385
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 913
+        }
+      ],
+      "existing_tests": [
+        "tests/test_adaptive_integration.py::PathTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Változó A, analitikus térfogati oracle. Alkalmazásintegráció hiányzik.",
+        "evidence": [
+          {
+            "run_id": "T03",
+            "command_id": "integration",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.PathTest.test_constant_area_straight_matches_exact_kernel",
+              "__main__.PathTest.test_curve_lengths",
+              "__main__.PathTest.test_path_contract",
+              "__main__.PathTest.test_variable_area_volume_and_filament"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "B06",
+      "category_id": "B",
+      "topic": "Térfogatáram és extrúziós sebesség",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "A raszterben és planáris API-ban F mező tárolódik, a M20 időtörvény feloldatlan. Nincs dV/dt=A(s)·ds/dt vagy dE/dt ütemezés és áramkorlát.",
+      "inputs": "bead keresztmetszet, időzített gyorsaság és filamentmodell lenne szükséges",
+      "outputs": "Q(t), dE/dt, telítési állapot hiányzik",
+      "coordinate_frame": "pálya és idő",
+      "units": "mm³/s, mm filament/s",
+      "numerical_tolerance": "nincs. Feed mező önálló",
+      "validity_domain": "Fizikai térfogatáram, maximális olvasztási kapacitás és kalibrált extrusion multiplier igazolatlan.",
+      "dependencies": "extrusion_math, calibration, nonplanar_motion",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 716
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 882
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/calibration.py",
+          "line": 285
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 84
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "B07",
+      "category_id": "B",
+      "topic": "Szálburkoló geometria és átfedés",
+      "status": "PARTIAL",
+      "activation": "PATH-BRIDGE, kísérleti M19/M20. GUI/evaluator közelítés",
+      "algorithm": "Prizmatikus OBB görbületmentes darabra, AABB broad phase, 15 tengelyes SAT. Vetített 2D szelvény/slab-tartalmazás. Kontaktus és közös szomszédos illesztés szabálya. Az élő evaluator szakaszonként bővített AABB-t használ.",
+      "inputs": "középvonal, normális, w,h, prior bead és kivételek",
+      "outputs": "burkoló, átfedés/elválasztás, witness",
+      "coordinate_frame": "modell/asztal, élő ütközésnél világ",
+      "units": "mm, 2D terület mm²",
+      "numerical_tolerance": "M19 alap 10⁻⁹ mm, 4 mm cella, 50 000 jelölt. OBB/SAT számítási feltételekkel",
+      "validity_domain": "Konstans folt, egyenes bead. Görbült/forgó szálburkoló, pontos rounded metszettérfogat és union hiányzik.",
+      "dependencies": "deposition_geometry, nonplanar_deposition, collision.MaterialSpatialIndex",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_geometry.py",
+          "line": 55
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_geometry.py",
+          "line": 79
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 429
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 609
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 729
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 378
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::HistoryTest",
+        "versions/v2.0.12/source/core/slicing/test_deposition_geometry.py"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Egyenes bead overlap és illesztés.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HistoryTest.test_first_layer_rules",
+              "__main__.HistoryTest.test_material_conflict_and_joint_exemption",
+              "__main__.HistoryTest.test_nozzle_contact_is_not_penetration",
+              "__main__.HistoryTest.test_overhang_and_gap_are_unsupported",
+              "__main__.HistoryTest.test_supported_stack_without_reset_across_layers",
+              "__main__.HistoryTest.test_wrong_order_and_no_future_support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C01",
+      "category_id": "C",
+      "topic": "Planáris kontúr, infill és varratpont",
+      "status": "VALIDATED",
+      "activation": "kalibrációs raszter és planáris API. Egyes részek PATH/M17",
+      "algorithm": "Sík–háromszög metszés után weld, gráfciklus és belső/külső paritás. Even–odd scanline és euklideszi inset. Opcionális fél-szélességű peremeltolás. Determinisztikus lexikografikus első és távolság alapján következő varrat.",
+      "inputs": "mesh, z, tolerancia, szálw, sraffozási szög és sűrűség, választható varratpontok",
+      "outputs": "kontúrgyűrűk, lyukak, infill-élek, seam index és sorrend",
+      "coordinate_frame": "modell-XY vagy referencia-sík saját UV",
+      "units": "mm, mm², radián a planáris infill API-ban",
+      "numerical_tolerance": "weld=max(10⁻⁷·kiterjedés,10⁻⁸ mm). Inset miter-limit 2. Első réteg 97,5% raszter a planáris API-ban",
+      "validity_domain": "Véges, a tolerancián túl eldönthető gyűrűtopológia. Elágazó, nemmanifold és bizonytalan esetben diagnózis/refusal.",
+      "dependencies": "slicer, planar_contours, planar_infill, perimeter_offset, seam_selection",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 62
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 828
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/planar_contours.py",
+          "line": 223
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/planar_infill.py",
+          "line": 235
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/perimeter_offset.py",
+          "line": 352
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/seam_selection.py",
+          "line": 123
+        }
+      ],
+      "existing_tests": [
+        "tests/test_planar_contour_topology.py",
+        "tests/test_planar_infill.py::PlanarInfillTests",
+        "tests/test_seam_selection.py::KernelTest",
+        "tests/test_seam_selection.py::PlanarSlicerSeamTest",
+        "tests/test_perimeter_offset.py::KernelTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Infill lyukkerülés, perem offset, seam és topológiai invarianciák.",
+        "evidence": [
+          {
+            "run_id": "T02",
+            "command_id": "seam",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelTest.test_connect_segments_rings_are_traversal_invariant",
+              "__main__.KernelTest.test_contour_order_is_input_order_invariant",
+              "__main__.KernelTest.test_float_rounded_mirror_tie_is_resolved_exactly",
+              "__main__.KernelTest.test_index_mode_is_the_legacy_02b_and_03_rule",
+              "__main__.KernelTest.test_invalid_rings_are_rejected_explicitly",
+              "__main__.KernelTest.test_legacy_expressions_are_unchanged_in_02b_and_03",
+              "__main__.KernelTest.test_lexicographic_first_seam_is_rotation_and_reversal_invariant",
+              "__main__.KernelTest.test_mapping_points_back_to_source_index",
+              "__main__.KernelTest.test_nearest_geometric_ignores_z",
+              "__main__.KernelTest.test_nearest_vertex_exact_tie_uses_coordinates_not_index",
+              "__main__.PlanarSlicerSeamTest.test_first_and_subsequent_anchor_rules",
+              "__main__.PlanarSlicerSeamTest.test_travel_has_zero_extrusion_and_material_is_invariant",
+              "__main__.PlanarSlicerSeamTest.test_triangle_vertex_and_index_permutations_give_identical_paths",
+              "__main__.PlanarSlicerSeamTest.test_winding_holes_and_islands"
+            ]
+          },
+          {
+            "run_id": "T02",
+            "command_id": "infill",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.PlanarInfillTests.test_concave_c_shape",
+              "__main__.PlanarInfillTests.test_concave_l_shape",
+              "__main__.PlanarInfillTests.test_empty_fill_region",
+              "__main__.PlanarInfillTests.test_four_and_more_nesting_depths",
+              "__main__.PlanarInfillTests.test_infill_angles",
+              "__main__.PlanarInfillTests.test_invalid_or_self_intersecting_contours_are_rejected",
+              "__main__.PlanarInfillTests.test_island_inside_a_cavity",
+              "__main__.PlanarInfillTests.test_large_absolute_coordinates",
+              "__main__.PlanarInfillTests.test_line_running_on_a_contour_edge",
+              "__main__.PlanarInfillTests.test_line_through_a_contour_vertex",
+              "__main__.PlanarInfillTests.test_partial_last_layer_and_extrusion",
+              "__main__.PlanarInfillTests.test_prism_with_hole_has_no_extrusion_outside_material",
+              "__main__.PlanarInfillTests.test_reordered_input_contours",
+              "__main__.PlanarInfillTests.test_reversed_contour_orientation",
+              "__main__.PlanarInfillTests.test_round_hole",
+              "__main__.PlanarInfillTests.test_several_holes",
+              "__main__.PlanarInfillTests.test_simple_square",
+              "__main__.PlanarInfillTests.test_square_with_one_hole",
+              "__main__.PlanarInfillTests.test_statistics_and_single_region_build",
+              "__main__.PlanarInfillTests.test_two_separate_outer_contours",
+              "__main__.PlanarInfillTests.test_very_narrow_cavity",
+              "__main__.PlanarInfillTests.test_very_narrow_material"
+            ]
+          },
+          {
+            "run_id": "T02",
+            "command_id": "offset",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelTest.test_acute_triangle_matches_incentre_homothety",
+              "__main__.KernelTest.test_collapse_and_empty_output",
+              "__main__.KernelTest.test_concave_reflex_miter_and_square_join",
+              "__main__.KernelTest.test_distance_oracle_random_star_polygons",
+              "__main__.KernelTest.test_holes_merge_and_hole_meets_outer",
+              "__main__.KernelTest.test_invalid_input",
+              "__main__.KernelTest.test_island_in_hole_keeps_nesting_and_ownership",
+              "__main__.KernelTest.test_narrow_neck_splits_region",
+              "__main__.KernelTest.test_permutation_rotation_orientation_invariance",
+              "__main__.KernelTest.test_rectangle_analytic",
+              "__main__.KernelTest.test_square_hole_grows_with_miter_corners",
+              "__main__.KernelTest.test_zero_offset_is_identity"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C02",
+      "category_id": "C",
+      "topic": "Térgörbék, kontrollpontok és ívhossz",
+      "status": "PARTIAL",
+      "activation": "önálló M12/M13 API. Planáris és M19 polivonal, PATH Curve5D lokális egyenes",
+      "algorithm": "LineSpan, Bézier/De Casteljau, körív vagy caller-asserted C². L=∫‖p′(t)‖dt. Curve5D fix asztalpózú kontúrélt és kontúrívhossz-paramétert tárol. Nincs közös görbegenom vagy alkalmazásbeli görbegenerálás.",
+      "inputs": "spans és kontrollpontok, derivált callable, lokális pontok és q-végpontok",
+      "outputs": "geometriai minták, ívhosszbecslés, PATH görbe metadata",
+      "coordinate_frame": "a hívó modell/asztal lokális kerete",
+      "units": "mm, t hívói egység vagy normált u",
+      "numerical_tolerance": "ívtolerancia abs/rel hívói, legfeljebb 7. fokú Bézier és 100 000 mintapont alap",
+      "validity_domain": "Darabonként C² vagy egzakt vonal. Illeszkedő végpont szükséges, a szakadást külön műveletként kezeli.",
+      "dependencies": "adaptive_integration, path_subdivision, deposition_path",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/adaptive_integration.py",
+          "line": 356
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 144
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 155
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 171
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 536
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_path.py",
+          "line": 145
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_path.py",
+          "line": 366
+        }
+      ],
+      "existing_tests": [
+        "tests/test_adaptive_integration.py::PathTest",
+        "tests/test_path_subdivision.py::StraightTest",
+        "tests/test_path_subdivision.py::CurveTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Analitikus L és szakaszminták. Az alkalmazásbeli térgörbe-integráció hiányzik.",
+        "evidence": [
+          {
+            "run_id": "T03",
+            "command_id": "integration",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.PathTest.test_constant_area_straight_matches_exact_kernel",
+              "__main__.PathTest.test_curve_lengths",
+              "__main__.PathTest.test_path_contract",
+              "__main__.PathTest.test_variable_area_volume_and_filament"
+            ]
+          },
+          {
+            "run_id": "T03",
+            "command_id": "curve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.StraightTest.test_interior_points_on_exact_line",
+              "__main__.StraightTest.test_matches_densify_bitwise",
+              "__main__.StraightTest.test_sharp_corner_and_ownership",
+              "__main__.CurveTest.test_adversarial_sine_and_midpoint_heuristic",
+              "__main__.CurveTest.test_chain_breakpoints_and_discontinuity",
+              "__main__.CurveTest.test_circular_arc_against_sagitta",
+              "__main__.CurveTest.test_cubic_adaptive_not_worse_than_global_uniform",
+              "__main__.CurveTest.test_parabola_tight_bound"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C03",
+      "category_id": "C",
+      "topic": "Érintővektor, görbület és adaptív mintavételezés",
+      "status": "PARTIAL",
+      "activation": "önálló M13. M18 opcionális sima profilépítés. Egyenletes app-sűrítés",
+      "algorithm": "M13: ‖p−húr‖ ≤ M·Δu²/8 + max(δ_vég), M≥sup‖p″‖. Bézier hodográf és pontos tört, tényleges húrhosszlimittel. Használt M19 érintő T=Δp/‖Δp‖. Planáris n=ceil(L/max_step).",
+      "inputs": "görbe/span, második derivált korlát, kötelező töréspontok, tolerancia/max húr",
+      "outputs": "húrlánc és hibatanúsítás vagy UNRESOLVED",
+      "coordinate_frame": "a hívó lokális 3D kerete",
+      "units": "mm, normalizált u vagy szög, görbülethez 1/mm",
+      "numerical_tolerance": "az egyenes alaplépése 0,25 mm. M13 caller position_tol_mm, max_depth 60. Libm abs hibafeltétel 2⁻⁵² ívhez",
+      "validity_domain": "Pozícióbecslés C² darabonként. a kód nem számol általános κ=‖p′×p″‖/‖p′‖³ pályagörbületet, orientációtoleranciát visszautasítja.",
+      "dependencies": "path_subdivision, nonplanar_layers.ProfileField.from_bezier_profile, slicer._densify_segments",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 12
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 315
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/path_subdivision.py",
+          "line": 536
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 274
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 530
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 211
+        }
+      ],
+      "existing_tests": [
+        "tests/test_path_subdivision.py::StraightTest",
+        "tests/test_path_subdivision.py::CurveTest",
+        "tests/test_path_subdivision.py::ContractTest",
+        "tests/test_nonplanar_layers.py::SmoothApproximationTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Húrpozíció és felbontás, Bézier-profil közelítés.",
+        "evidence": [
+          {
+            "run_id": "T03",
+            "command_id": "curve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.StraightTest.test_interior_points_on_exact_line",
+              "__main__.StraightTest.test_matches_densify_bitwise",
+              "__main__.StraightTest.test_sharp_corner_and_ownership",
+              "__main__.CurveTest.test_adversarial_sine_and_midpoint_heuristic",
+              "__main__.CurveTest.test_chain_breakpoints_and_discontinuity",
+              "__main__.CurveTest.test_circular_arc_against_sagitta",
+              "__main__.CurveTest.test_cubic_adaptive_not_worse_than_global_uniform",
+              "__main__.CurveTest.test_parabola_tight_bound",
+              "__main__.ContractTest.test_deterministic",
+              "__main__.ContractTest.test_extrusion_and_travel",
+              "__main__.ContractTest.test_fail_closed",
+              "__main__.ContractTest.test_invalid_and_degenerate_inputs"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "layers",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SmoothApproximationTest.test_certificate_and_analytic_reference",
+              "__main__.SmoothApproximationTest.test_other_faces_conditional_and_domain",
+              "__main__.SmoothApproximationTest.test_sections_on_vertical_walls_are_proven_and_checked"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C04",
+      "category_id": "C",
+      "topic": "Lokális szálkoordinátarendszer",
+      "status": "PARTIAL",
+      "activation": "M19/PATH szakaszszintű",
+      "algorithm": "T=(b−a)/‖b−a‖, N a rétegnormális, W=normalize(N×T). [T,W,N] és TCP = top + clearance·N.",
+      "inputs": "modellbeli folt, középvonal végpontjai, normális, h,w és fúvókatávolság",
+      "outputs": "lokális jobbsodrású frame, száltető és TCP",
+      "coordinate_frame": "modell majd eltolással asztal",
+      "units": "mm, egységvektor",
+      "numerical_tolerance": "nem zéró szakaszhossz, PATH tűrés 10⁻⁹ mm nagyságrend",
+      "validity_domain": "Egyenes és konstans patchnormális. Nullasebességhez, inflexióhoz vagy ághoz nincs folytonos frame-szállítás.",
+      "dependencies": "nonplanar_deposition, deposition_geometry, deposition_path",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 525
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 530
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_geometry.py",
+          "line": 79
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_path.py",
+          "line": 333
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::AnalyticBeadTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Analitikus T/W/N és TCP-eltolás egyenes folton.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.AnalyticBeadTest.test_planar_reduction_matches_path_bridge_process_model",
+              "__main__.AnalyticBeadTest.test_task_example_volume_e_and_frame",
+              "__main__.AnalyticBeadTest.test_three_d_length_not_parameter_length",
+              "__main__.AnalyticBeadTest.test_travel_and_transition_carry_no_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C05",
+      "category_id": "C",
+      "topic": "Térbeli száliránymező",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "Váltott planáris infill-szög, réteg-/foltnormális és lokális T létezik. A tér minden pontján definiált térbeli száliránymező, interpoláció és integrálgörbe-követés hiányzik.",
+      "inputs": "mesh, szabad peremfeltételek és mezőhöz minőségi célok lennének szükségesek",
+      "outputs": "térbeli száliránymező vagy fluxusvonalak hiányoznak",
+      "coordinate_frame": "modell",
+      "units": "egységvektor",
+      "numerical_tolerance": "nincs",
+      "validity_domain": "Nincs 3D mezőgenerálási vagy követési tartomány.",
+      "dependencies": "szomszédos: slicer, nonplanar_layers, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 852
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 345
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 530
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "C06",
+      "category_id": "C",
+      "topic": "Folytonos orientáció",
+      "status": "PARTIAL",
+      "activation": "M15 önálló kernel/M19–M20 diagnosztika. GUI raszter mintázott orientáció",
+      "algorithm": "g=n_xy/n_z, g(u)=(1−u)g0+ug1. n=(g,1)/‖(g,1)‖, dα/du=‖v×v′‖/‖v‖². Egyezik a joint-linear Dg összefüggéssel. A planáris sűrítés normalizált lineáris interpolációt használ.",
+      "inputs": "felfelé néző n0,n1 vagy tilt/azimut, u∈[0,1], opcionális max tilt",
+      "outputs": "n, szögsebesség / u, M14 láncszabállyal dq/du",
+      "coordinate_frame": "pozitív Z normális. Asztal orientáció",
+      "units": "fok, rad/u, dimenziótlan slope",
+      "numerical_tolerance": "tilt≤10⁻⁹° esetén azimut 0. Felső félgömb",
+      "validity_domain": "Orientáció egy intervallumon igazolt. M18 csomóvonal diszkontinuitás, E>0 áttűnés és C¹/C² lánc nincs.",
+      "dependencies": "orientation_interpolation, kinematic_jacobian, nonplanar_layers, nonplanar_motion, slicer",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/orientation_interpolation.py",
+          "line": 101
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/orientation_interpolation.py",
+          "line": 139
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/orientation_interpolation.py",
+          "line": 171
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 211
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 868
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 468
+        }
+      ],
+      "existing_tests": [
+        "tests/test_orientation_interpolation.py::ConversionTest",
+        "tests/test_orientation_interpolation.py::LawTest",
+        "tests/test_orientation_interpolation.py::ContractTest",
+        "tests/test_nonplanar_motion.py::SimultaneousMotionTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Felső félgömb és wrap, joint-slope egyezés. Csomóátmenet blokkolt.",
+        "evidence": [
+          {
+            "run_id": "T04",
+            "command_id": "orient",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.ConversionTest.test_level_tilted_and_live_convention",
+              "__main__.LawTest.test_horizontal_to_tilted",
+              "__main__.LawTest.test_identical_and_endpoints",
+              "__main__.LawTest.test_opposing_azimuths_through_level",
+              "__main__.LawTest.test_orthogonal_azimuths_trace_and_speed_law",
+              "__main__.LawTest.test_tilt_bound_near_zero_and_near_coincident",
+              "__main__.LawTest.test_wrap_359_to_1_short_crossing",
+              "__main__.ContractTest.test_invalid_inputs",
+              "__main__.ContractTest.test_machine_joint_linear_and_m14_rate"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SimultaneousMotionTest.test_rotation_with_material_is_unresolved_and_blocks",
+              "__main__.SimultaneousMotionTest.test_simultaneous_travel_without_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C07",
+      "category_id": "C",
+      "topic": "Elágazó szálpályák és szálgráf",
+      "status": "PARTIAL",
+      "activation": "PATH és M17. M19/M20 időrend és támaszfüggőség",
+      "algorithm": "PATH kontúr/sorrend és műveleti rekordok. M17 sziget- és rétegprecedencia, topologikus sorrend. M20 bead-azonosító szerinti függő élek. Nincs topológiailag elágazó lerakási középvonal és csomóponti extrúzió.",
+      "inputs": "kontúr/sziget, időrend, támogatásjelöltek",
+      "outputs": "sorrend, pályaműveletek, blokkoló támaszazonosítók",
+      "coordinate_frame": "modell/asztal és gráf",
+      "units": "index/azonosító. Objektív mm",
+      "numerical_tolerance": "M17 költségjavulási ε 10⁻⁹ mm. Ciklust/admisszibilitást ellenőrzi",
+      "validity_domain": "Rögzített zárt kontúrok és helyi támaszok. a precedencia nem állít elő új anyaggeometriát.",
+      "dependencies": "global_route, deposition_path, nonplanar_motion",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 150
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 197
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 400
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_path.py",
+          "line": 419
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 480
+        }
+      ],
+      "existing_tests": [
+        "tests/test_global_route.py::KernelTest",
+        "tests/test_nonplanar_motion.py::NegativeCaseTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Admisszibilis szigetsorrend és hiányzó támasz miatti blokkolás. Fizikai szálág nincs.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.NegativeCaseTest.test_contact_is_not_certified_and_head_collision_is_proven",
+              "__main__.NegativeCaseTest.test_interior_violation_between_feasible_endpoints",
+              "__main__.NegativeCaseTest.test_nonfinite_state_is_rejected",
+              "__main__.NegativeCaseTest.test_stale_identity_and_certificate_mismatch",
+              "__main__.NegativeCaseTest.test_unreachable_target_blocks_dependent_bead"
+            ]
+          },
+          {
+            "run_id": "T07",
+            "command_id": "route",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelTest.test_blocked_shorter_route_and_unresolved_never_accepted",
+              "__main__.KernelTest.test_deterministic_ties_keep_baseline_and_repeat",
+              "__main__.KernelTest.test_infeasible_baseline_is_kept_with_its_status",
+              "__main__.KernelTest.test_known_minimum_and_bitwise_brute_force_oracle",
+              "__main__.KernelTest.test_no_dof_invalid_instances_and_heuristic_bounds",
+              "__main__.KernelTest.test_precedence_islands_and_holes",
+              "__main__.KernelTest.test_seam_dp_matches_evolve03_dp_for_the_fixed_order"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "D01",
+      "category_id": "D",
+      "topic": "CoreXY",
+      "status": "IMPLEMENTED",
+      "activation": "GUI/headless gépszimulátor",
+      "algorithm": "A=X+Y. B=X−Y. X=(A+B)/2. Y=(A−B)/2.",
+      "inputs": "X,Y vagy A,B",
+      "outputs": "A,B vagy X,Y",
+      "coordinate_frame": "gép XY és belt-motor koordináták",
+      "units": "mm jellegű belt-út. Külön step/mm mező",
+      "numerical_tolerance": "a lineáris képlethez nincs külön tolerancia. Workspace roundoff 32·eps·400 mm",
+      "validity_domain": "A koordinátatranszformáció lineáris. a tényleges keresztszíj-dinamika nincs igazolva.",
+      "dependencies": "kinematics.CoreXYGantry, MachineSimulator",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 119
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 127
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 132
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 537
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_kinematics.py::KinematicsTests::test_corexy_round_trip"
+      ],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "A releváns teszt nem szerepelt a kiválasztott célzott futás node-listájában, vagy ehhez a szerződéshez nincs közvetlen futtatási bizonyíték."
+      }
+    },
+    {
+      "function_id": "D02",
+      "category_id": "D",
+      "topic": "Z1/Z2/Z3, asztaldőlés és azimut",
+      "status": "IMPLEMENTED",
+      "activation": "GUI/headless profilvezérelt FK/IK",
+      "algorithm": "A három XY-rögzített gömbcsukló (x_i,y_i,−Z_i) síkjából felső n. g=tanθ(cosφ,sinφ), Z=Dg+s·1, D a központosított carriage XY. s egyenletes Z-eltolás. θ=atan2(‖n_xy‖,n_z), φ=atan2(n_y,n_x) mod 360.",
+      "inputs": "aktuátorok vagy középmagasság/dőlés/azimut, geometria és mechanika",
+      "outputs": "asztalsík, motorállapot, mechanikai állapot és irány",
+      "coordinate_frame": "kinematikai szimulátor +Z felfelé. Aktuátor lefelé nő, config-v1.2 dokumentumvilág +Z lefelé",
+      "units": "mm, fok",
+      "numerical_tolerance": "32·eps·300 mm actuator snap. Tilt≤10⁻⁹° azimut 0",
+      "validity_domain": "A reachability és a névleges dőléskorlát profilfüggő. Radiális megoldás és pozitív sugarak szükségesek. Fizikai geometria külön igazolandó.",
+      "dependencies": "kinematics, radial_geometry, machine_profiles",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 242
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 383
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 390
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 439
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 461
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_profiles.py",
+          "line": 374
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_kinematics.py::KinematicsTests::test_forward_inverse_round_trip_for_tilt_and_direction",
+        "tests/test_kinematic_jacobian.py::StructureTest",
+        "versions/v2.0.12/source/core/machine/test_machine_profiles.py::ConfigKinematicsTests::test_joint_offset_is_applied_along_the_plate_normal"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Kiválasztott profilos offset és Jacobian esetek.",
+        "evidence": [
+          {
+            "run_id": "T04",
+            "command_id": "profile",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_machine_profiles.ConfigKinematicsTests.test_joint_offset_is_applied_along_the_plate_normal"
+            ]
+          },
+          {
+            "run_id": "T04",
+            "command_id": "jacobian",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.StructureTest.test_actuator_differences_sign_frame_order",
+              "__main__.StructureTest.test_flat_pose_vertical_and_xy",
+              "__main__.StructureTest.test_profile_dependence"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "D03",
+      "category_id": "D",
+      "topic": "Forgatási mátrix és modell–gép transzformáció",
+      "status": "VALIDATED",
+      "activation": "gép, ütközés, UI. ModelPlacement PATH/M19/M20",
+      "algorithm": "Rigid R=[e_x,e_y,e_z], p_world=c+Rp_local, p_local=Rᵀ(p_world−c). a modell→plate útvonal PATH-ban explicit eltolás, a config világ/gép Z előjelét és origóját a profil alakítja.",
+      "inputs": "lokális modell/plate pontok, frame referencia, radiális FK, modell eltolása",
+      "outputs": "4x4 mátrix, model/plate/gép pont",
+      "coordinate_frame": "modell +Z fel. Asztal top z=0. Kin. Világ +Z fel, config Z le",
+      "units": "mm, R dimenziótlan",
+      "numerical_tolerance": "finite referencia. Orientáció polar snap 10⁻⁹°",
+      "validity_domain": "A bázis merev. Explicit plate referencia külön az STL bbox-tól. Tényleges szerelési bemérés igazolatlan.",
+      "dependencies": "BuildPlateTransform, kinematics, evolve_layer_travel.ModelPlacement, machine_profiles",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/build_plate_transform.py",
+          "line": 25
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/build_plate_transform.py",
+          "line": 46
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/build_plate_transform.py",
+          "line": 53
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_layer_travel.py",
+          "line": 174
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_profiles.py",
+          "line": 391
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_transform_collision.py::BuildPlateTransformTests",
+        "tests/test_nonplanar_motion.py::HorizontalStackTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Merev kerettranszformáció, 0–20° példák és fix span FK.",
+        "evidence": [
+          {
+            "run_id": "T04",
+            "command_id": "profile",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_transform_collision.BuildPlateTransformTests.test_mesh_and_path_share_actuator_derived_transform_at_0_to_20_degrees",
+              "core.machine.test_transform_collision.BuildPlateTransformTests.test_transform_uses_explicit_machine_reference"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HorizontalStackTest.test_certificate_scopes_are_reported",
+              "__main__.HorizontalStackTest.test_complete_two_layer_plan_from_bed",
+              "__main__.HorizontalStackTest.test_level_plate_matches_analytic_datum_and_fk",
+              "__main__.HorizontalStackTest.test_path_bridge_planar_reference"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "D04",
+      "category_id": "D",
+      "topic": "FK, IK és differenciális kinematika",
+      "status": "VALIDATED",
+      "activation": "GUI/headless FK/IK. M14 diagnosztikai kernel",
+      "algorithm": "FK radiális háromsugaras zárt geometriából frame. IK Z-offset + közös shift. Lokális célpont az asztal transzformációja alapján és workspace check. M14 analitikus Jq(p,g) és explicit inverz differenciál, intervallumos dual részderiváltakkal.",
+      "inputs": "q vagy lokális TCP, orientáció, gépprofil, nozzlemagasság, megengedett korlátok",
+      "outputs": "pose, q, J, kondíció és bizonytalansági jelentés",
+      "coordinate_frame": "plate +Z fel, q=(X,Y,Z1,Z2,Z3) lefelé pozitív Z-jointtal",
+      "units": "mm, fok, mm/fok vagy mm/slope",
+      "numerical_tolerance": "M14 modell-eltérés 10⁻⁹ mm, cond_limit=10¹², evaluatori 10⁻⁶ mm és 10⁻⁵°",
+      "validity_domain": "Elérhető végpont, nem szinguláris sugaras geometria. A (θ,φ) rendszer szinguláris vízszintnél, a slope alak működik.",
+      "dependencies": "radial_geometry, kinematics, motion_bound, kinematic_jacobian, PathPointEvaluator",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/radial_geometry.py",
+          "line": 1
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 383
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 390
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematics.py",
+          "line": 583
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/kinematic_jacobian.py",
+          "line": 315
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/path_point_evaluator.py",
+          "line": 56
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_layer_travel.py",
+          "line": 307
+        }
+      ],
+      "existing_tests": [
+        "tests/test_kinematic_jacobian.py::StructureTest",
+        "tests/test_kinematic_jacobian.py::ReferenceTest",
+        "tests/test_kinematic_jacobian.py::ContractTest",
+        "versions/v2.0.12/source/core/machine/test_kinematics.py::KinematicsTests"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Analitikus Jacobian, független differenciák, degeneráció és tartományhatár.",
+        "evidence": [
+          {
+            "run_id": "T04",
+            "command_id": "jacobian",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.StructureTest.test_actuator_differences_sign_frame_order",
+              "__main__.StructureTest.test_flat_pose_vertical_and_xy",
+              "__main__.StructureTest.test_profile_dependence",
+              "__main__.ReferenceTest.test_central_differences_step_sweep",
+              "__main__.ReferenceTest.test_directional_derivative_and_linearisation",
+              "__main__.ReferenceTest.test_forward_jacobian_and_composition",
+              "__main__.ContractTest.test_enclosure_and_model_match",
+              "__main__.ContractTest.test_invalid_unreachable_and_boundary",
+              "__main__.ContractTest.test_polar_degeneracy_and_conditioning"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "D05",
+      "category_id": "D",
+      "topic": "Szimultán öt tengely E>0",
+      "status": "MISSING",
+      "activation": "M20 blokk és Motion5D gépgeometriai szolgáltatás",
+      "algorithm": "JOINT_LINEAR_5D q(u) igazolható E=0 géppárokra. M20 lerakási folt q0[2:]=q1[2:]. Csomóátmenet BLOCKED_TRANSITION. a Motion5D extrusion_mm metaadat. Változó normálisú E>0 gép–munkadarab együttes törvény hiányzik.",
+      "inputs": "q0,q1, lerakási folt, bead E és mozgásszabály",
+      "outputs": "E=0 gépcert vagy fix orientációjú extrúziós rekord, a változó orientáció unresolved",
+      "coordinate_frame": "asztal/kinematikai XY és 3 Z-aktuátor",
+      "units": "mm, u, E mm filament",
+      "numerical_tolerance": "tip clearance − követési bound >10⁻⁹ mm. Rotációküszöb 10⁻¹² a munkadarab-bizonyításnál",
+      "validity_domain": "Foltonkénti fix orientáció. Rotáló, anyagos tartományhoz nincs végrehajtási törvény vagy sweep-certificate.",
+      "dependencies": "motion_5d, nonplanar_motion, deposition_path",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 162
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 196
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 468
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 491
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 605
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_motion.py::SimultaneousMotionTest",
+        "versions/v2.0.12/source/core/machine/test_motion_5d.py::SimultaneousTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Öt tengely E=0 és pozitív E átmenet explicit blokkolása a fixture-ben.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_motion_5d.SimultaneousTest.test_compliant_move_is_certified_and_sound",
+              "core.machine.test_motion_5d.SimultaneousTest.test_hidden_interior_violation",
+              "core.machine.test_motion_5d.SimultaneousTest.test_limits",
+              "core.machine.test_motion_5d.SimultaneousTest.test_missing_geometry_strict_mode",
+              "core.machine.test_motion_5d.SimultaneousTest.test_pose_rule_kept_separate",
+              "core.machine.test_motion_5d.SimultaneousTest.test_zero_length_reversed_and_tie"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SimultaneousMotionTest.test_rotation_with_material_is_unresolved_and_blocks",
+              "__main__.SimultaneousMotionTest.test_simultaneous_travel_without_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "D06",
+      "category_id": "D",
+      "topic": "Tengelysebesség, gyorsulás, jerk és időparaméterezés",
+      "status": "MISSING",
+      "activation": "M20 TIME_LAW_UNRESOLVED. Motion5D geometriai paraméter",
+      "algorithm": "dq/du a joint lineáris interpolációból és M14 láncszabályból diagnosztikai. Nincs u(t), q̇/q̈/q⃛-korlát, CoreXY/RPM/időzített E szinkron vagy controller-követési bizonyíték.",
+      "inputs": "q(u), u(t), tengely- és extrúziós profilkorlátok lennének szükségesek",
+      "outputs": "geometriai q(u), dq/du. Időtörvény és dinamikai envelope hiányzik",
+      "coordinate_frame": "gép q, normált u",
+      "units": "mm/u. Hiányzó mm/s, mm/s², mm/s³",
+      "numerical_tolerance": "nincs időzítési tolerancia. Motion5D feed_mm_s opcionális metaadat",
+      "validity_domain": "Geometriai tanúsítás fizikai time law nélkül. Külön firmware végrehajthatósági adatok szükségesek.",
+      "dependencies": "motion_5d, nonplanar_motion, kinematic_jacobian, evolve_path",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 35
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 173
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 87
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 312
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 101
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "D07",
+      "category_id": "D",
+      "topic": "Relatív mozgásból számított extrúzió",
+      "status": "MISSING",
+      "activation": "M19 fix szakasz + M20 relatív TCP diagnosztika",
+      "algorithm": "M20 mintázza p_plate(u)=R(u)ᵀ(x_tip(u)−c(u)). E az előzetesen geometriai modellben számolt M19 értékből származik. Hiányzik ΔE=∫A‖dp_plate/du‖du/A_f a végrehajtott változó pózú E>0 mozgásra.",
+      "inputs": "u-pálya, FK, TCP és változó area",
+      "outputs": "mintázott TCP-eltérés, vagy fix bead E. Forgó esetben integrált E hiányzik",
+      "coordinate_frame": "gép→plate és modell",
+      "units": "mm, mm², mm³, mm filament",
+      "numerical_tolerance": "M20 diagnosztikus mintázás, nincs relatív hossz-cert",
+      "validity_domain": "Konstans folt és tetszőleges E=0 geometriai diagnosztika. E>0 folyamatos integráció hiányzik.",
+      "dependencies": "nonplanar_motion, evolve_path, adaptive_integration, extrusion_math",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 411
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 312
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 541
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/adaptive_integration.py",
+          "line": 385
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_motion.py::SimultaneousMotionTest",
+        "tests/test_nonplanar_deposition.py::AnalyticBeadTest",
+        "tests/test_adaptive_integration.py::PathTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "E=0 TCP és fix folt E. Változó póz relatív E integrációja hiányzik.",
+        "evidence": [
+          {
+            "run_id": "T03",
+            "command_id": "integration",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.PathTest.test_constant_area_straight_matches_exact_kernel",
+              "__main__.PathTest.test_curve_lengths",
+              "__main__.PathTest.test_path_contract",
+              "__main__.PathTest.test_variable_area_volume_and_filament"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.AnalyticBeadTest.test_planar_reduction_matches_path_bridge_process_model",
+              "__main__.AnalyticBeadTest.test_task_example_volume_e_and_frame",
+              "__main__.AnalyticBeadTest.test_three_d_length_not_parameter_length",
+              "__main__.AnalyticBeadTest.test_travel_and_transition_carry_no_material"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SimultaneousMotionTest.test_rotation_with_material_is_unresolved_and_blocks",
+              "__main__.SimultaneousMotionTest.test_simultaneous_travel_without_material"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E01",
+      "category_id": "E",
+      "topic": "Fej–asztal",
+      "status": "IMPLEMENTED",
+      "activation": "GUI/headless profilos pontvizsgálat és Motion5D géppár",
+      "algorithm": "CollisionWorld plate AABB + háromszög–box SAT, opc. Nozzle penetration. Config registry párok távolsága. Motion5D fej–asztal OBB/folytonos alsó korlát, szándékos nozzle–plate pár kizárva.",
+      "inputs": "q, head nozzle/cover/heater geometry, plate modell, clearance",
+      "outputs": "kontaktus, minimális távolság, witness, gépcert",
+      "coordinate_frame": "profil kin. világ",
+      "units": "mm",
+      "numerical_tolerance": "registry touch 10⁻⁹ mm, páronként clearance. Motion5D további interval margin",
+      "validity_domain": "A rendelkezésre álló párokra és geometriára. Valós fúvóka és asztal nem bemért.",
+      "dependencies": "CollisionWorld, MachineGeometryRegistry, Motion5DEngine",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 460
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 491
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 633
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 942
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 440
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_transform_collision.py::CollisionWorldTests",
+        "versions/v2.0.12/source/core/machine/test_motion_5d.py::SimultaneousTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Fej–asztal fixture-ök és modellezett gépi belső slack-tesztek.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_transform_collision.CollisionWorldTests.test_build_plate_and_machine_structure_collision_is_reported",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_completed_infill_segment_is_a_collision_obstacle",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_distant_material_islands_do_not_form_one_false_aabb",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_frame_box_intersecting_the_plane_outside_the_plate_is_clear",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_future_stl_collision_is_separate_from_deposited_material_collision",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_motion_check_samples_actuator_and_angle_interpolation",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_nozzle_contact_is_allowed_but_head_body_contact_is_not",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_only_extruding_path_segments_enter_material_index",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_frame_inside_its_bounds",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_head_cover_above_its_surface",
+              "core.machine.test_motion_5d.SimultaneousTest.test_compliant_move_is_certified_and_sound",
+              "core.machine.test_motion_5d.SimultaneousTest.test_hidden_interior_violation",
+              "core.machine.test_motion_5d.SimultaneousTest.test_limits",
+              "core.machine.test_motion_5d.SimultaneousTest.test_missing_geometry_strict_mode",
+              "core.machine.test_motion_5d.SimultaneousTest.test_pose_rule_kept_separate",
+              "core.machine.test_motion_5d.SimultaneousTest.test_zero_length_reversed_and_tie"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E02",
+      "category_id": "E",
+      "topic": "Fej–váz",
+      "status": "PARTIAL",
+      "activation": "config-v1.2 registry/Motion5D. Legacy korlátozott",
+      "algorithm": "Külön mozgáscsoportok közt broad-phase AABB, SAT és háromszögtávolság. Motion5D HEAD_TO_FRAME csoport. Csak regisztrált/adott geometria, kizárásokkal. CollisionWorld fallback közvetlen asztal–struktúra vizsgálata nem ad fej–váz lefedettséget.",
+      "inputs": "q, profilos frame és fejkomponensek",
+      "outputs": "kontaktus/clearance/bizonyíték vagy unchecked",
+      "coordinate_frame": "gép",
+      "units": "mm",
+      "numerical_tolerance": "touch 10⁻⁹ mm, pármax policy és profile tolerance",
+      "validity_domain": "Pontvizsgálat vagy modellezett boxpárok. Hiányzó/elvetett legacy frame geometriát nem bizonyít.",
+      "dependencies": "machine_profiles, machine_geometry, motion_5d, collision",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 545
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 655
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 914
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 942
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 122
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 503
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_collision_clearance.py",
+        "versions/v2.0.12/source/core/machine/test_motion_5d.py::BaselineTest"
+      ],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "A releváns teszt nem szerepelt a kiválasztott célzott futás node-listájában, vagy ehhez a szerződéshez nincs közvetlen futtatási bizonyíték."
+      }
+    },
+    {
+      "function_id": "E03",
+      "category_id": "E",
+      "topic": "Asztal–váz",
+      "status": "PARTIAL",
+      "activation": "GUI/headless, ha explicit struktúra/registry. Config Motion5D",
+      "algorithm": "Asztal szakaszpontjait transzformálja, plate háromszögek vs explicit struktúra. a profilos registry és Motion5D BED_TO_FRAME párok a leképezett geometriai elemeket ellenőrzik.",
+      "inputs": "q, két geometria és clearance",
+      "outputs": "dist/contact, checked/unchecked pár",
+      "coordinate_frame": "gép",
+      "units": "mm",
+      "numerical_tolerance": "SAT és touch 10⁻⁹ mm körül. Kielégítési margin engine-függő",
+      "validity_domain": "Legacy frame explicit adat nélkül ismeretlen. Valós frame és mozgó kapcsolatok lefedése hiányos.",
+      "dependencies": "CollisionWorld, MachineGeometryRegistry, Motion5DEngine",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 545
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 646
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 942
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 122
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_transform_collision.py::CollisionWorldTests",
+        "versions/v2.0.12/source/core/machine/test_motion_5d.py::BaselineTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Asztal–explicit struktúra, elfogadható és tiltott helyzetek.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_transform_collision.CollisionWorldTests.test_build_plate_and_machine_structure_collision_is_reported",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_completed_infill_segment_is_a_collision_obstacle",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_distant_material_islands_do_not_form_one_false_aabb",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_frame_box_intersecting_the_plane_outside_the_plate_is_clear",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_future_stl_collision_is_separate_from_deposited_material_collision",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_motion_check_samples_actuator_and_angle_interpolation",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_nozzle_contact_is_allowed_but_head_body_contact_is_not",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_only_extruding_path_segments_enter_material_index",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_frame_inside_its_bounds",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_head_cover_above_its_surface"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E04",
+      "category_id": "E",
+      "topic": "Modell–fej",
+      "status": "PARTIAL",
+      "activation": "GUI jövőbeli STL, headless tip diagnosztika. A lerakott anyag az opt-in evaluator/PATH/M20 útvonalakon kerül ellenőrzésre.",
+      "algorithm": "Jövőbeli mesh triangle–head AABB metszés külön diagnosztika. Lerakott anyaghoz bead-AABB mintázva. PATH WorkpieceModel és M20 fixed-basis sweep AABB vagy teljes tip-plane sweep. Headless STLHeightIndex függőleges baricentrikus envelope.",
+      "inputs": "háló vagy committed bead, q, fejburkoló",
+      "outputs": "future vs tényleges contact, witness, geometriai cert/UNRESOLVED",
+      "coordinate_frame": "modell/plate → gép. Headless STL local +Z",
+      "units": "mm",
+      "numerical_tolerance": "tip-plane margó 10⁻⁹ mm. Basis/actuator rotáció küszöbök 10⁻¹². Headless 64² index",
+      "validity_domain": "A normál GUI két vizsgált helye pózt ellenőriz. A jövőbeli STL külön diagnosztikai eredmény. M20-ban forgó asztal és már lerakott anyag mellett a folyamatos munkadarabkontroll igazolatlan.",
+      "dependencies": "CollisionWorld, deposition_geometry, nonplanar_motion, STLHeightIndex",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 524
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 616
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 667
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_geometry.py",
+          "line": 154
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 249
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 272
+        },
+        {
+          "file": "fiveaxis_headless.py",
+          "line": 347
+        },
+        {
+          "file": "versions/v2.0.12/source/core/ui/main_window.py",
+          "line": 1107
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_transform_collision.py::CollisionWorldTests",
+        "tests/test_nonplanar_motion.py::SimultaneousMotionTest",
+        "tests/test_nonplanar_motion.py::NegativeCaseTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Korábbi és jövőbeli anyag elválasztása, head collision witness, rotációs blokk.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_transform_collision.CollisionWorldTests.test_build_plate_and_machine_structure_collision_is_reported",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_completed_infill_segment_is_a_collision_obstacle",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_distant_material_islands_do_not_form_one_false_aabb",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_frame_box_intersecting_the_plane_outside_the_plate_is_clear",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_future_stl_collision_is_separate_from_deposited_material_collision",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_motion_check_samples_actuator_and_angle_interpolation",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_nozzle_contact_is_allowed_but_head_body_contact_is_not",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_only_extruding_path_segments_enter_material_index",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_frame_inside_its_bounds",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_head_cover_above_its_surface"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SimultaneousMotionTest.test_rotation_with_material_is_unresolved_and_blocks",
+              "__main__.SimultaneousMotionTest.test_simultaneous_travel_without_material",
+              "__main__.NegativeCaseTest.test_contact_is_not_certified_and_head_collision_is_proven",
+              "__main__.NegativeCaseTest.test_interior_violation_between_feasible_endpoints",
+              "__main__.NegativeCaseTest.test_nonfinite_state_is_rejected",
+              "__main__.NegativeCaseTest.test_stale_identity_and_certificate_mismatch",
+              "__main__.NegativeCaseTest.test_unreachable_target_blocks_dependent_bead"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E05",
+      "category_id": "E",
+      "topic": "Modell–híd",
+      "status": "PARTIAL",
+      "activation": "M20 elégséges síkszeparáció, megfelelő hídgeometria esetén",
+      "algorithm": "Ha a híd z_min≥z_tip és állandó a plate bázis, a bead csúcsok z_max értékének végponti maximuma < z_tip−margin → egész mozgás elkülönül. Más esetben a head-workpiece sweep nem igazolja külön a hidat.",
+      "inputs": "gép OBB és committed/pending bead csúcsok, q0,q1",
+      "outputs": "covered_components és elegendő szeparáció, egyébként feloldatlan",
+      "coordinate_frame": "kinematikai világ, plate-local bead",
+      "units": "mm",
+      "numerical_tolerance": "10⁻¹² egyezés a közös eltoláshoz és bázishoz. 10⁻⁹ mm szeparáció",
+      "validity_domain": "Szükség esetén hiányzik a rotáló vagy sík alatt elérő híd–szál folyamatos geometriai vizsgálata.",
+      "dependencies": "nonplanar_motion, motion_5d, deposition_geometry",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 233
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 249
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 272
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 440
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_motion.py::HorizontalStackTest::test_certificate_scopes_are_reported"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "A híd a tip-plane scope szerint. Forgó anyag vagy szabad híd nem igazolt.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HorizontalStackTest.test_certificate_scopes_are_reported"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E06",
+      "category_id": "E",
+      "topic": "Modell–váz",
+      "status": "MISSING",
+      "activation": "M20 explicit lefedettségi rés",
+      "algorithm": "A gép–gép engine nem kapja meg a lerakott modellt. A munkadarab-ellenőrzés a fejre és feltételes hídra korlátozott. Nincs modell↔váz, kocsi, teleszkóp vagy asztalpár.",
+      "inputs": "modell/chronológiai anyag, váz és q(u) lenne szükséges",
+      "outputs": "modell/váz contact és sweep-bizonyíték hiányzik",
+      "coordinate_frame": "modell/plate → gép",
+      "units": "mm",
+      "numerical_tolerance": "nincs",
+      "validity_domain": "Elforduló nyomtatott munkadarab teljes söprése vázhoz nincs modellezve.",
+      "dependencies": "Motion5DEngine és nonplanar_motion.workpiece_check szomszédos scope",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 440
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 229
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 279
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_motion.py::HorizontalStackTest::test_certificate_scopes_are_reported"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "A scope teszt dokumentálja a hiányt. Modell–váz collision nincs.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HorizontalStackTest.test_certificate_scopes_are_reported"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E07",
+      "category_id": "E",
+      "topic": "Biztonsági távolság és ellenőrzési lefedettség",
+      "status": "PARTIAL",
+      "activation": "config-v1.2 registry. Legacy más politika",
+      "algorithm": "Követelmény max(c_a,c_b). d≤touch vagy d<required−ε → kontaktus/clearance. Motion5D külön kezeli a közelhatárt, bizonyíthatatlanságot és kizárt párokat. Profil qualification külön.",
+      "inputs": "komponens-clearance, relatív geometria, megtűrt kontaktus",
+      "outputs": "pár slack, status, kihagyott elemek és qualification",
+      "coordinate_frame": "gép",
+      "units": "mm",
+      "numerical_tolerance": "touch 10⁻⁹ mm. Config-v1.2 5 mm komponenssáv. Részletek PARAMETERS.csv",
+      "validity_domain": "Gép-geometriai modell és deklarált párok. Mérési hiba, rezgés, dinamikus követési hibák és fizikai clearance nem igazolt.",
+      "dependencies": "machine_geometry, machine_profiles, motion_5d",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 77
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 942
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 141
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 498
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_profiles.py",
+          "line": 420
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_collision_clearance.py",
+        "versions/v2.0.12/source/core/machine/test_motion_5d.py::SimultaneousTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Modellezett clearance-szabály pozitív és negatív esetei.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_motion_5d.SimultaneousTest.test_compliant_move_is_certified_and_sound",
+              "core.machine.test_motion_5d.SimultaneousTest.test_hidden_interior_violation",
+              "core.machine.test_motion_5d.SimultaneousTest.test_limits",
+              "core.machine.test_motion_5d.SimultaneousTest.test_missing_geometry_strict_mode",
+              "core.machine.test_motion_5d.SimultaneousTest.test_pose_rule_kept_separate",
+              "core.machine.test_motion_5d.SimultaneousTest.test_zero_length_reversed_and_tie"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E08",
+      "category_id": "E",
+      "topic": "Folytonos pályaellenőrzés",
+      "status": "PARTIAL",
+      "activation": "GUI és közönséges headless pózminták. Opt-in PathPointEvaluator interpolált mintavétel. Motion5D gépi modellbizonyíték, M20 korlátozott munkadarab-sweep.",
+      "algorithm": "A PathPointEvaluator lineárisan interpolált q mintáit vizsgálja. A GUI az egyes pózokra hívja a check_pose függvényt. Motion5D [u0,u1] szakaszon outward interval dualok, sebességhez tartozó Lipschitz slack és szeparálósík alsó korlát. Szűkítés és fail closed. Modellezett munkadarabhoz fixed-basis tip-plane vagy sweep-AABB.",
+      "inputs": "q0,q1, engine szabály és clearance, mozgó alkatrészek. Opcionális bead history",
+      "outputs": "4 gépi cert, witness vagy UNRESOLVED. Beaden külön scope",
+      "coordinate_frame": "gép, plate, normált u",
+      "units": "mm, u",
+      "numerical_tolerance": "GUI minta 2 mm / 1°. Engine min_du 2⁻¹⁷, max 400 minta, 10⁻⁹ mm aktuátormargin",
+      "validity_domain": "Gép kernel fő bizonyítási tartománya JOINT_LINEAR_5D, modellalkatrészek. Hiányzó body, rotáló anyag és vezérlőkövetés kívül esik.",
+      "dependencies": "CollisionWorld, motion_5d, motion_5d_bound, motion_bound, nonplanar_motion",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 684
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 141
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 790
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 909
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d_bound.py",
+          "line": 111
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d_bound.py",
+          "line": 176
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 272
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/path_point_evaluator.py",
+          "line": 850
+        },
+        {
+          "file": "versions/v2.0.12/source/core/ui/main_window.py",
+          "line": 1524
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/machine/test_motion_5d.py::SimultaneousTest",
+        "versions/v2.0.12/source/core/machine/test_motion_bound.py::CertifiedBoundTest",
+        "tests/test_nonplanar_motion.py::NegativeCaseTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Belső sértés és JOINT_LINEAR_5D gépkorlát, szűk M20 workpiece proof.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_motion_5d.SimultaneousTest.test_compliant_move_is_certified_and_sound",
+              "core.machine.test_motion_5d.SimultaneousTest.test_hidden_interior_violation",
+              "core.machine.test_motion_5d.SimultaneousTest.test_limits",
+              "core.machine.test_motion_5d.SimultaneousTest.test_missing_geometry_strict_mode",
+              "core.machine.test_motion_5d.SimultaneousTest.test_pose_rule_kept_separate",
+              "core.machine.test_motion_5d.SimultaneousTest.test_zero_length_reversed_and_tie"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.NegativeCaseTest.test_contact_is_not_certified_and_head_collision_is_proven",
+              "__main__.NegativeCaseTest.test_interior_violation_between_feasible_endpoints",
+              "__main__.NegativeCaseTest.test_nonfinite_state_is_rejected",
+              "__main__.NegativeCaseTest.test_stale_identity_and_certificate_mismatch",
+              "__main__.NegativeCaseTest.test_unreachable_target_blocks_dependent_bead"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E09",
+      "category_id": "E",
+      "topic": "Szálanként növekvő nyomtatott modell",
+      "status": "PARTIAL",
+      "activation": "Könyvtári PathPointEvaluator/CollisionWorld előzmény, PATH-BRIDGE, M19/M20 opt-in. A normál GUI jövőbeli STL-t ad a pózvizsgálathoz.",
+      "algorithm": "Csak extrudáló rész kerül a szegmens AABB térindexbe. M19 accepted után beaddel bővül a history, több rétegen át. M20 csak saját sikeres kötelező kapuk után commitol, hiányzó támasz blokkol.",
+      "inputs": "pálya, E/művelettípus, geometria, prior bead és eredmény",
+      "outputs": "anyagállapot, history digest, kumulatív E, blokk-ok",
+      "coordinate_frame": "modell/plate és világ AABB",
+      "units": "mm, mm³, E mm",
+      "numerical_tolerance": "M19 cella 4 mm, max 20 000 művelet/50 000 jelölt alap. M20 budget külön",
+      "validity_domain": "Kész szakaszok közötti bővülés — az időben folytonosan növekvő, orientálódó sweep csak M20 külön elégséges pending bead proofjával fedhető statikus bázison.",
+      "dependencies": "CollisionWorld, MaterialState, nonplanar_deposition, nonplanar_motion",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 410
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/path_point_evaluator.py",
+          "line": 173
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 579
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 939
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 480
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 552
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::HistoryTest",
+        "tests/test_nonplanar_motion.py::HorizontalStackTest",
+        "tests/test_nonplanar_motion.py::NegativeCaseTest",
+        "versions/v2.0.12/source/core/machine/test_transform_collision.py::CollisionWorldTests"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Kronológia és accepted-only anyag, támasztól függő blokkolás.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "coll",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.machine.test_transform_collision.CollisionWorldTests.test_build_plate_and_machine_structure_collision_is_reported",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_completed_infill_segment_is_a_collision_obstacle",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_distant_material_islands_do_not_form_one_false_aabb",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_frame_box_intersecting_the_plane_outside_the_plate_is_clear",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_future_stl_collision_is_separate_from_deposited_material_collision",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_motion_check_samples_actuator_and_angle_interpolation",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_nozzle_contact_is_allowed_but_head_body_contact_is_not",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_only_extruding_path_segments_enter_material_index",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_frame_inside_its_bounds",
+              "core.machine.test_transform_collision.CollisionWorldTests.test_tilted_plate_does_not_collide_with_head_cover_above_its_surface"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HistoryTest.test_first_layer_rules",
+              "__main__.HistoryTest.test_material_conflict_and_joint_exemption",
+              "__main__.HistoryTest.test_nozzle_contact_is_not_penetration",
+              "__main__.HistoryTest.test_overhang_and_gap_are_unsupported",
+              "__main__.HistoryTest.test_supported_stack_without_reset_across_layers",
+              "__main__.HistoryTest.test_wrong_order_and_no_future_support"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HorizontalStackTest.test_certificate_scopes_are_reported",
+              "__main__.HorizontalStackTest.test_complete_two_layer_plan_from_bed",
+              "__main__.HorizontalStackTest.test_level_plate_matches_analytic_datum_and_fk",
+              "__main__.HorizontalStackTest.test_path_bridge_planar_reference",
+              "__main__.NegativeCaseTest.test_contact_is_not_certified_and_head_collision_is_proven",
+              "__main__.NegativeCaseTest.test_interior_violation_between_feasible_endpoints",
+              "__main__.NegativeCaseTest.test_nonfinite_state_is_rejected",
+              "__main__.NegativeCaseTest.test_stale_identity_and_certificate_mismatch",
+              "__main__.NegativeCaseTest.test_unreachable_target_blocks_dependent_bead"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E10",
+      "category_id": "E",
+      "topic": "Megengedett fúvóka–anyag kontaktus",
+      "status": "CONFLICT",
+      "activation": "Páranként és kernel szerint eltérő kontaktusszerződés",
+      "algorithm": "M19 TCP/OBB clip szűkített dobozban penetrációt tilt, határkontaktust elfogad. M20 a clearance>error+margin kapu miatt zéró clearancet unresolved-ként kezeli, és tip-plane clearance szükséges a pending beadhez. Registry nozzle–plate kontaktus külön deklaráció.",
+      "inputs": "TCP chord, prior OBB/flat base, clearance és position bound",
+      "outputs": "DEPOSITION_CONTACT, TIP_PENETRATION vagy UNRESOLVED",
+      "coordinate_frame": "modell, asztal, gép",
+      "units": "mm",
+      "numerical_tolerance": "10⁻⁹ mm a két modellben. M20 egyenlő margin nem teljesíti a > feltételt",
+      "validity_domain": "M19 geometriai pontkontaktus. Fizikai célzott anyagkontaktus folytonos végrehajtási igazolása hiányzik.",
+      "dependencies": "nonplanar_deposition, nonplanar_motion, machine_geometry, deposition_process",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 692
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 249
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 511
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/motion_5d.py",
+          "line": 488
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_process.py",
+          "line": 212
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::HistoryTest::test_nozzle_contact_is_not_penetration",
+        "tests/test_nonplanar_motion.py::NegativeCaseTest::test_contact_is_not_certified_and_head_collision_is_proven"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "M19 határkontaktus és M20 negatív teszt zéró clearance-re.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HistoryTest.test_nozzle_contact_is_not_penetration"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "motion",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.NegativeCaseTest.test_contact_is_not_certified_and_head_collision_is_proven"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "E11",
+      "category_id": "E",
+      "topic": "Dinamikus ütközési cache",
+      "status": "PARTIAL",
+      "activation": "CollisionWorld lerakottanyag-index és PathPointEvaluator a munkafában. Átadott material state szükséges a releváns cache ághoz.",
+      "algorithm": "Külön transform- és list-identitású prefixcache a lerakott AABB-indexhez. Hiba esetén atomi reset. Evaluator teljes SHA-256, pontos float.hex q/normal/material/profile/rules, célközeli vagy mintázott sweep közelében lévő releváns anyag. Privát world másolat.",
+      "inputs": "q, cél, előző állapot, geometry, a lerakott mozgások rendezett listája",
+      "outputs": "cache kulcs, index, hit/miss és ellenőrzött eredmény",
+      "coordinate_frame": "plate/gép, exact float",
+      "units": "mm. SHA digest dimenziótlan",
+      "numerical_tolerance": "numerikus azonosság bitpontos evaluatorban. CollisionWorld prefixcache append-only szerződés. Registry placed geometry kerekít 9 tizedesre",
+      "validity_domain": "A parity az adott mintavételezett szabályokra szól. Prefixbeli azonos hosszú helyben módosítás invalidálása explicit resetet igényel. Forgó dinamikus cert cache nincs.",
+      "dependencies": "CollisionWorld, PathPointEvaluator, MaterialCandidateIndex, MachineGeometryRegistry",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 189
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 326
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 423
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/collision.py",
+          "line": 626
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/path_point_evaluator.py",
+          "line": 91
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/path_point_evaluator.py",
+          "line": 607
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/path_point_evaluator.py",
+          "line": 652
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_geometry.py",
+          "line": 892
+        }
+      ],
+      "existing_tests": [
+        "tests/test_evaluator_cache_identity.py::ExactIdentityTest",
+        "tests/test_evaluator_cache_identity.py::ContextInvalidationTest",
+        "tests/test_evaluator_hygiene.py::FailedAppendTest",
+        "tests/test_material_candidate_index.py::WorldEquivalenceTest",
+        "tests/test_material_candidate_index.py::IndexEquivalenceTest",
+        "tests/test_evaluator_hygiene.py::PrivateCopyTest",
+        "tests/test_evaluator_hygiene.py::NonFiniteHeadTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Pontos kulcs, explicit kernelmásolat, paritás, failed append. A negatív esetek figyelmeztetéseit a tesztmanifest rögzíti.",
+        "evidence": [
+          {
+            "run_id": "T05",
+            "command_id": "material",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.WorldEquivalenceTest.test_check_motion_interior_collision_and_reverse",
+              "__main__.WorldEquivalenceTest.test_check_pose_contacts_touching_and_clearance",
+              "__main__.WorldEquivalenceTest.test_evaluator_path_identical",
+              "__main__.WorldEquivalenceTest.test_incremental_cache_and_profiles",
+              "__main__.WorldEquivalenceTest.test_nonfinite_and_unknown_kernel",
+              "__main__.IndexEquivalenceTest.test_query_identical_on_random_and_adversarial_sets",
+              "__main__.IndexEquivalenceTest.test_single_points_support_and_irregular"
+            ]
+          },
+          {
+            "run_id": "T05",
+            "command_id": "identity",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.ExactIdentityTest.test_distinct_floats_in_old_bucket_miss",
+              "__main__.ExactIdentityTest.test_exact_repeat_hits_and_matches_fresh",
+              "__main__.ExactIdentityTest.test_signed_zero_distinct_and_documented_equivalences",
+              "__main__.ContextInvalidationTest.test_cache_disabled_agrees",
+              "__main__.ContextInvalidationTest.test_context_profile_world_and_options_change_the_key",
+              "__main__.ContextInvalidationTest.test_material_previous_state_and_nozzle_changes_miss"
+            ]
+          },
+          {
+            "run_id": "T05",
+            "command_id": "hygiene",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.FailedAppendTest.test_failed_append_discards_cache_and_corrected_retry_rebuilds",
+              "__main__.FailedAppendTest.test_invalid_segment_shapes_and_documented_reset",
+              "__main__.PrivateCopyTest.test_evaluator_private_copy_uses_explicit_kernel",
+              "__main__.PrivateCopyTest.test_private_copy_keeps_explicit_kernel_and_fingerprint",
+              "__main__.NonFiniteHeadTest.test_check_motion_rejects_nonfinite_and_keeps_valid_result",
+              "__main__.NonFiniteHeadTest.test_each_axis_nan_and_infinities_rejected_before_any_decision",
+              "__main__.NonFiniteHeadTest.test_evaluator_never_safe_on_nonfinite_head",
+              "__main__.NonFiniteHeadTest.test_finite_reference_cases_unchanged_for_both_kernels"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "F01",
+      "category_id": "F",
+      "topic": "Szálalátámasztás, áthidalás és túlnyúlás",
+      "status": "PARTIAL",
+      "activation": "planáris support-proxy, referencia rétegdiagnosztika, PATH/M19",
+      "algorithm": "Planáris előző peremek r-capsula menti lefedett ívhossz/összes hossz. Referencia párok orientáció- és rétegközdiagnosztikával. PATH teljes footprint téglalapon. M19 korábbi, egy síkban lévő felső felületek unióját kivonja az alsó lapból.",
+      "inputs": "alsó/előző réteg, bead bottom, flat base, w, patch és BRep",
+      "outputs": "támaszhányad, rés/unsupported witness, elfogadás vagy unresolved",
+      "coordinate_frame": "vetített XY. M19 azonos folt síkjának XY képe",
+      "units": "mm, mm², ratio",
+      "numerical_tolerance": "r=max(w,10⁻⁶ mm) planárisan. Folytonos pozíció-margin 10⁻⁹ mm. M19 max 4096 támaszpoligon",
+      "validity_domain": "A nem együtt síkban lévő érintkezés, szabad anyagú áthidalás vagy gravitációs túlnyúlásszabály nincs igazolva. Ferde első réteg flat bedhez unresolved.",
+      "dependencies": "slicer.layer_support, reference_layer_sequence, deposition_process, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 585
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 606
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/reference_layer_sequence.py",
+          "line": 99
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/reference_layer_sequence.py",
+          "line": 982
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_process.py",
+          "line": 223
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 629
+        }
+      ],
+      "existing_tests": [
+        "tests/test_geometry_preserving_alignment.py::SupportMetricTest",
+        "tests/test_nonplanar_deposition.py::HistoryTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Támasz, rés, sorrend, planáris lefedettség. Fizikai áthidalás nem igazolt.",
+        "evidence": [
+          {
+            "run_id": "T02",
+            "command_id": "align",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.SupportMetricTest.test_collinear_vertices_and_reversal",
+              "__main__.SupportMetricTest.test_disjoint_rings_have_no_connector",
+              "__main__.SupportMetricTest.test_duplicates_and_empty",
+              "__main__.SupportMetricTest.test_random_against_sampling_reference",
+              "__main__.SupportMetricTest.test_straight_segments_analytic",
+              "__main__.SupportMetricTest.test_tilted_frame_reported_not_reshaped"
+            ]
+          },
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HistoryTest.test_first_layer_rules",
+              "__main__.HistoryTest.test_material_conflict_and_joint_exemption",
+              "__main__.HistoryTest.test_nozzle_contact_is_not_penetration",
+              "__main__.HistoryTest.test_overhang_and_gap_are_unsupported",
+              "__main__.HistoryTest.test_supported_stack_without_reset_across_layers",
+              "__main__.HistoryTest.test_wrong_order_and_no_future_support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "F02",
+      "category_id": "F",
+      "topic": "Szálközi érintkezés és tapadás",
+      "status": "PARTIAL",
+      "activation": "M19 geometriai SAT, PATH flat footprint",
+      "algorithm": "Szomszédos illesztés kivétele és SAT touch/overlap, támaszpad esetén érintkező felület lefedése. Kötési szilárdság, rétegközi hegedés és tapadási modell nincs.",
+      "inputs": "korábbi és új szálburkolók, érintkezési szabály, támasz",
+      "outputs": "geometriai kontaktus, ütközés vagy támaszhányad",
+      "coordinate_frame": "modell/plate",
+      "units": "mm, mm², arány",
+      "numerical_tolerance": "10⁻⁹ mm geometriai alap tolerancia",
+      "validity_domain": "Keresztmetszeti és anyagi tapadásfüggvény, nyomás és hőmérséklet nincs.",
+      "dependencies": "nonplanar_deposition, deposition_process",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 429
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 609
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 629
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/deposition_process.py",
+          "line": 223
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::HistoryTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Geometriai érintkezés állapotai. Tapadásszilárdság nincs tesztelve.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.HistoryTest.test_first_layer_rules",
+              "__main__.HistoryTest.test_material_conflict_and_joint_exemption",
+              "__main__.HistoryTest.test_nozzle_contact_is_not_penetration",
+              "__main__.HistoryTest.test_overhang_and_gap_are_unsupported",
+              "__main__.HistoryTest.test_supported_stack_without_reset_across_layers",
+              "__main__.HistoryTest.test_wrong_order_and_no_future_support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "F03",
+      "category_id": "F",
+      "topic": "Gravitáció modellkoordinátában",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "A szimulált plate R rendelkezésre áll. g_model=Rᵀg_world és a lerakás/áthidalás gravitációs irányának fogyasztása hiányzik.",
+      "inputs": "időfüggő R, világgravitáció és lerakási helyzet lenne szükséges",
+      "outputs": "modellhelyi g vagy erőhatás hiányzik",
+      "coordinate_frame": "világ→modell",
+      "units": "m/s² vagy mm/s² deklarált egységben",
+      "numerical_tolerance": "nincs",
+      "validity_domain": "Dőlt/forgó nyomtatást a geometriai support szabály kezeli gravitációs dinamika nélkül.",
+      "dependencies": "szomszédos: BuildPlateTransform és M19 support",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/machine/build_plate_transform.py",
+          "line": 46
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 629
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 87
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "F04",
+      "category_id": "F",
+      "topic": "Hűlés, anyagdeformáció",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "Rigid szálburkoló és idő nélküli műveletsorrend. Hő-, hűtési-, zsugorodási-, viszkoelasztikus vagy megereszkedési modell nem azonosítható.",
+      "inputs": "idő, anyagkártya, hőmérséklet és peremfeltételek lennének szükségesek",
+      "outputs": "hő- és deformációs mező hiányzik",
+      "coordinate_frame": "a készülő modell és idő",
+      "units": "°C/K, s, mm",
+      "numerical_tolerance": "nincs",
+      "validity_domain": "Hő- és anyagviselkedéshez nincs validáció.",
+      "dependencies": "szomszédos: M19 idealizált történet és M20 időtörvény-hiány",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 108
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 515
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_motion.py",
+          "line": 87
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "F05",
+      "category_id": "F",
+      "topic": "Mechanikai szálorientáció és feszültségmező",
+      "status": "MISSING",
+      "activation": "vizsgált aktív útvonalak",
+      "algorithm": "A raszter iránya és M19 tangens geometriai. Terhelésből számolt σ(x), főirány, anizotróp anyagmodell, illetve stresszmező és szálirány összekapcsolása nem azonosítható.",
+      "inputs": "háló, anyag és mechanikai perem/terhelési feltételek lennének szükségesek",
+      "outputs": "feszültség- és száliránymező hiányzik",
+      "coordinate_frame": "modell",
+      "units": "Pa/MPa és egységirány",
+      "numerical_tolerance": "nincs",
+      "validity_domain": "Sem numerikus, sem fizikai stresszorientációs validáció nincs.",
+      "dependencies": "szomszédos: slicer, nonplanar_deposition",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicer.py",
+          "line": 852
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 530
+        }
+      ],
+      "existing_tests": [],
+      "fresh_result": {
+        "status": "UNVERIFIED",
+        "reason": "Ehhez a funkcióhoz nincs közvetlen futtatható teszt. A létező szomszédos komponenseket a forráshivatkozások azonosítják."
+      }
+    },
+    {
+      "function_id": "F06",
+      "category_id": "F",
+      "topic": "Térfogati lefedettség",
+      "status": "PARTIAL",
+      "activation": "M19 szakaszonkénti admisszibilitás, GUI referenciasík-diagnosztika",
+      "algorithm": "Bead prizmát a helyi slab és a section régióba ellenőriz. a bead térfogata összegezhető. Hiányzik a geometriai united bead és mesh cél-térfogat metszése, rés- és túlkitöltési térfogat.",
+      "inputs": "mesh section/slab, lokális bead és szélesség",
+      "outputs": "tartalmazási status, szálankénti V. Összmodell fedettsége hiányzik",
+      "coordinate_frame": "modell",
+      "units": "mm, mm², mm³",
+      "numerical_tolerance": "M19 model numeric_margin_mm 10⁻⁹ mm. M18 weld max(10⁻⁷·extent,10⁻⁸ mm)",
+      "validity_domain": "Patch- és szakaszlokális. Összes V szám szerinti összegének nincs térfogati union jelentése.",
+      "dependencies": "nonplanar_layers, nonplanar_deposition, extrusion_math",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 1114
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 729
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 748
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 910
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_deposition.py",
+          "line": 967
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_deposition.py::AnalyticBeadTest",
+        "tests/test_nonplanar_deposition.py::KnotFixtureTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Lokális bead/slab esetek. Összmodell térfogati lefedettség hiányzik.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "deposition",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.AnalyticBeadTest.test_planar_reduction_matches_path_bridge_process_model",
+              "__main__.AnalyticBeadTest.test_task_example_volume_e_and_frame",
+              "__main__.AnalyticBeadTest.test_three_d_length_not_parameter_length",
+              "__main__.AnalyticBeadTest.test_travel_and_transition_carry_no_material",
+              "__main__.KnotFixtureTest.test_closed_ring_records_every_knot_crossing",
+              "__main__.KnotFixtureTest.test_path_along_knot_line_is_unresolved",
+              "__main__.KnotFixtureTest.test_per_patch_interior_deposition_and_blocked_transition"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "C08",
+      "category_id": "C",
+      "topic": "Nem síkbeli réteg- és kontúrgenerálás",
+      "status": "PARTIAL",
+      "activation": "M18 opt-in, M19/M20 fogyasztók",
+      "algorithm": "z=φ(d·(x,y))+s, φ folytonos darabonként affin. a háló háromszögeinek felosztása foltcsomóknál. Síkmetszés és összevarrt modellbeli polivonal. Azonos profil pozitív s eltolással nem keresztezi önmagát.",
+      "inputs": "modell mesh, egységnyi profilirány, csomó/érték lista, M01 spacing vagy explicit offset",
+      "outputs": "foltonkénti section ring, normal jump, távolság-, munkakeret és degenerációs állapot",
+      "coordinate_frame": "modell +Z fel, d vetület és folt",
+      "units": "mm, fok, mm²",
+      "numerical_tolerance": "64 patch. 30° alap és 10⁻⁹° slack. Weld=max(10⁻⁷·max XYZ extent,10⁻⁸ mm)",
+      "validity_domain": "Egydimenziós relief extrusion, függőleges gráf. Általános 3D szabadformájú térfogat-lerakás nem fedett. Nincs szálpálya/vezérlő önállóan.",
+      "dependencies": "reference_plane_slicing, path_subdivision (from_smooth_profile), nonplanar_deposition/sequence",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 140
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 208
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 274
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 811
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 1086
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 1114
+        },
+        {
+          "file": "versions/v2.0.12/source/core/slicing/nonplanar_layers.py",
+          "line": 1123
+        }
+      ],
+      "existing_tests": [
+        "tests/test_nonplanar_layers.py::RidgeBoxTest",
+        "tests/test_nonplanar_layers.py::SmoothApproximationTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Analitikus ridge, Bézier-közelítés és korlátozott metszeti bizonyíték.",
+        "evidence": [
+          {
+            "run_id": "T06",
+            "command_id": "layers",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.RidgeBoxTest.test_analytic_areas_lengths_corners_and_normals",
+              "__main__.RidgeBoxTest.test_schedule_is_m01_mid_slab",
+              "__main__.RidgeBoxTest.test_spacing_is_not_normal_thickness",
+              "__main__.SmoothApproximationTest.test_certificate_and_analytic_reference",
+              "__main__.SmoothApproximationTest.test_other_faces_conditional_and_domain",
+              "__main__.SmoothApproximationTest.test_sections_on_vertical_walls_are_proven_and_checked"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "G01",
+      "category_id": "G",
+      "topic": "Minőségi célfüggvények",
+      "status": "PARTIAL",
+      "activation": "EVOLVE-02/03 és M17 külön kísérleti útvonalakon",
+      "algorithm": "EVOLVE-02 relatív TCP-húrösszeg, normalizált tengelymozgás, fordulás, waypoint szám és capped clearance/margin súlyozva. EVOLVE-03 Pareto, skalár travel_mm. M17 Σ XY leg cost, seam DP/korlátos precedencia-rendezés.",
+      "inputs": "értékelt q/varratjelöltek, bizonyítványok, stabil alap seed, skálák és célfüggvény-súlyok",
+      "outputs": "fitness, Pareto rang/elit, admissible vagy elutasítva",
+      "coordinate_frame": "kinematikai q, plate-relatív TCP, XY routing",
+      "units": "mm, fok, normalizált érték",
+      "numerical_tolerance": "EVOLVE-02 célfüggvényenkénti epsilon. M17 10⁻⁹ mm strict improvement",
+      "validity_domain": "A safety gate megelőzi a fitness értéket. Célok nem tartalmaznak átfolyást, szilárdságot, térfogati lefedettséget vagy idődinamikát.",
+      "dependencies": "evolve_path, evolve_deposition, global_route",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 580
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 619
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 665
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 681
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 411
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 421
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 162
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 176
+        }
+      ],
+      "existing_tests": [
+        "tests/test_global_route.py::KernelTest",
+        "versions/v2.0.12/source/core/learning/test_evolve_path.py::SmallRun::test_monotone_best_bounded_elite_checkpoint",
+        "versions/v2.0.12/source/core/learning/test_evolve_deposition.py::EvolveDepositionTests::test_archive_rules"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Kis útvonalorákulum és archive fitness. Fizikai minőségi kapcsolat nincs igazolva.",
+        "evidence": [
+          {
+            "run_id": "T07",
+            "command_id": "route",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelTest.test_blocked_shorter_route_and_unresolved_never_accepted",
+              "__main__.KernelTest.test_deterministic_ties_keep_baseline_and_repeat",
+              "__main__.KernelTest.test_infeasible_baseline_is_kept_with_its_status",
+              "__main__.KernelTest.test_known_minimum_and_bitwise_brute_force_oracle",
+              "__main__.KernelTest.test_no_dof_invalid_instances_and_heuristic_bounds",
+              "__main__.KernelTest.test_precedence_islands_and_holes",
+              "__main__.KernelTest.test_seam_dp_matches_evolve03_dp_for_the_fixed_order"
+            ]
+          },
+          {
+            "run_id": "T07",
+            "command_id": "evolve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.learning.test_evolve_path.SmallRun.test_monotone_best_bounded_elite_checkpoint",
+              "core.learning.test_evolve_deposition.EvolveDepositionTests.test_archive_rules"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "G02",
+      "category_id": "G",
+      "topic": "Genetikai reprezentáció és keresési szabadság",
+      "status": "PARTIAL",
+      "activation": "EVOLVE-02/02B archív E=0 kampány, v2.0.12 opt-in EVOLVE-03 könyvtár, M17 determinisztikus. Az EVOLVE-03 friss kampánykapujának feltételei sérülnek.",
+      "algorithm": "Köztes ötkomponensű q pontok változó számú lánca fix végponttal. Szál esetén egy diszkrét seam index minden kontúrhoz, geometria/orientáció/anyag rögzített. M17 sorrend/seam döntési tér algoritmikus, populációt nem vezérel.",
+      "inputs": "köztes csomópontok, seam index, baseline, profil/mesh/processt kötő hash",
+      "outputs": "egyedazonosság, validált műveleti lista és fitness",
+      "coordinate_frame": "q/X,Y,Z1–3, modellbeli kontúrpont",
+      "units": "mm és index",
+      "numerical_tolerance": "admissibility hard constraints, E=0 travel, diszkrét kontúrciklus",
+      "validity_domain": "Változó bead keresztmetszet, E>0 orientáció/hossz, elágazás nem gén az auditált populációkban.",
+      "dependencies": "evolve_path, evolve_deposition, global_route. GENERATION_VARIABLES.csv",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 298
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 317
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 375
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 174
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 181
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 95
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/global_route.py",
+          "line": 302
+        },
+        {
+          "file": "scripts/evolve_03.py",
+          "line": 224
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/learning/test_evolve_path.py::Operators",
+        "versions/v2.0.12/source/core/learning/test_evolve_deposition.py::EvolveDepositionTests::test_operators_are_deterministic",
+        "tests/test_global_route.py::KernelTest"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Korlátozott waypoint/seam teszt és M17 fixture.",
+        "evidence": [
+          {
+            "run_id": "T07",
+            "command_id": "route",
+            "outcome": "PASS",
+            "matched_tests": [
+              "__main__.KernelTest.test_blocked_shorter_route_and_unresolved_never_accepted",
+              "__main__.KernelTest.test_deterministic_ties_keep_baseline_and_repeat",
+              "__main__.KernelTest.test_infeasible_baseline_is_kept_with_its_status",
+              "__main__.KernelTest.test_known_minimum_and_bitwise_brute_force_oracle",
+              "__main__.KernelTest.test_no_dof_invalid_instances_and_heuristic_bounds",
+              "__main__.KernelTest.test_precedence_islands_and_holes",
+              "__main__.KernelTest.test_seam_dp_matches_evolve03_dp_for_the_fixed_order"
+            ]
+          },
+          {
+            "run_id": "T07",
+            "command_id": "evolve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.learning.test_evolve_path.Operators.test_deterministic_and_bounded",
+              "core.learning.test_evolve_path.Operators.test_repair_halves_the_step",
+              "core.learning.test_evolve_deposition.EvolveDepositionTests.test_operators_are_deterministic"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "G03",
+      "category_id": "G",
+      "topic": "Mutáció és keresztezés",
+      "status": "VALIDATED",
+      "activation": "EVOLVE-02/03 kísérleti útvonal, fix operátorbeállítás",
+      "algorithm": "EVOLVE-02 jitter, insert/drop, crossover, clamp/repair. EVOLVE-03 seam shift/jump/nearest/crossover fix 3 / 2 / 2 / 1,5 súlyozással. Szülő/elit a jelen populációból.",
+      "inputs": "populáció, szülők, RNG seed, konfiguráció, korlátozó határok",
+      "outputs": "utódegyed, próbálkozás/repair és acceptance",
+      "coordinate_frame": "q és diszkrét kontúrindex",
+      "units": "mm, index, dimenziótlan súly",
+      "numerical_tolerance": "profil és waypoint-korlát. Az EVOLVE-03 mutáció körbeforduló kontúrindex",
+      "validity_domain": "Mozgási waypoint vagy seam génekhez. M17 szomszédság nem keresztezés. Paraméter-önadaptáció külön hiányzik.",
+      "dependencies": "evolve_operators, evolve_path, evolve_deposition. GENERATION_VARIABLES.csv",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_operators.py",
+          "line": 26
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_operators.py",
+          "line": 66
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_operators.py",
+          "line": 78
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_operators.py",
+          "line": 154
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 63
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 472
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 1003
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/learning/test_evolve_path.py::Operators",
+        "versions/v2.0.12/source/core/learning/test_evolve_deposition.py::EvolveDepositionTests::test_operators_are_deterministic"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Kernel determinisztikus operátorai, intenzitáskorlátozás és repair.",
+        "evidence": [
+          {
+            "run_id": "T07",
+            "command_id": "evolve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.learning.test_evolve_path.Operators.test_deterministic_and_bounded",
+              "core.learning.test_evolve_path.Operators.test_repair_halves_the_step",
+              "core.learning.test_evolve_deposition.EvolveDepositionTests.test_operators_are_deterministic"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "G04",
+      "category_id": "G",
+      "topic": "Tárolás, régi egyedek és tanulási adatelőkészítés",
+      "status": "PARTIAL",
+      "activation": "EVOLVE-01 SQLite adatréteg, EVOLVE-02 checkpoint",
+      "algorithm": "Verziózott config/sample/run rekordok, hibaosztály, exact run identitás, kompatibilis elit/checkpoint újratöltés, térbeli blokkos split és szivárgás-karantén. Stale/foreign rekord nem lesz élő állapot automatikusan.",
+      "inputs": "gép/world hash és szabályok, sample/egyed, run/mesh identity, tároló",
+      "outputs": "kötött minta, visszatölthető elit, elkülönített split és hibajelölés",
+      "coordinate_frame": "modell/plate és konfigurációs kontextus",
+      "units": "mm, rekordazonosító és digest",
+      "numerical_tolerance": "azonosságvizsgálat. Split blokk és eligibility külön szabályok",
+      "validity_domain": "Azonos vagy kompatibilis feladat/tár. Az eltárolt log nem közvetlen tanulási súlyfrissítés.",
+      "dependencies": "database, records, preparation, eligibility, evolve_path. LEARNING_STATUS.json",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/records.py",
+          "line": 66
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/database.py",
+          "line": 208
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/database.py",
+          "line": 305
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/database.py",
+          "line": 532
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/preparation.py",
+          "line": 1
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/eligibility.py",
+          "line": 106
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 1087
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 1112
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/learning/test_evolve_path.py::SmallRun::test_monotone_best_bounded_elite_checkpoint",
+        "versions/v2.0.12/source/core/learning/test_learning_db.py::ConfigChangeTests::test_geometry_change_invalidates_reuse",
+        "versions/v2.0.12/source/core/learning/test_learning_db.py::PreparationTests::test_split_has_no_leakage_and_is_deterministic",
+        "versions/v2.0.12/source/core/learning/test_evolve_deposition.py::EvolveDepositionTests::test_foreign_stl_profile_process_hash_is_rejected"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Kompatibilis checkpoint, idegen hash, deterministic split, config-váltás.",
+        "evidence": [
+          {
+            "run_id": "T07",
+            "command_id": "evolve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.learning.test_evolve_path.SmallRun.test_monotone_best_bounded_elite_checkpoint",
+              "core.learning.test_learning_db.ConfigChangeTests.test_geometry_change_invalidates_reuse",
+              "core.learning.test_learning_db.PreparationTests.test_split_has_no_leakage_and_is_deterministic",
+              "core.learning.test_evolve_deposition.EvolveDepositionTests.test_foreign_stl_profile_process_hash_is_rejected"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "function_id": "G05",
+      "category_id": "G",
+      "topic": "Adaptív tanulás, modellközi átvitel és gépprofil-optimalizálás",
+      "status": "MISSING",
+      "activation": "vizsgált opt-in és normál belépési pontok",
+      "algorithm": "Fix operátorsúlyok, számlálók és meglévő profilos bemenet. Dinamikus jutalom/tapasztalat alapú súlyfrissítés, tanító loop, held-out tudásátadás és gépgeometria-jelöltek optimalizálása nem azonosítható.",
+      "inputs": "jutalommal annotált utak, elkülönített modellek és profiljelöltek lennének szükségesek",
+      "outputs": "frissített policy, transfer metrika és optimalizált fizikaprofil hiányzik",
+      "coordinate_frame": "modell–modell, gépprofil és kísérleti tér",
+      "units": "dimenziótlan veszteség/stratégiasúly, mm/fok profil",
+      "numerical_tolerance": "nincs adaptív convergence vagy out-of-model teszt",
+      "validity_domain": "L2 bizonyítéka csak kompatibilis folytatásra, nem L3/L4-re. Profilos validáció és hipotetikus méretmódosítás külön ellenőrizendő.",
+      "dependencies": "evolve_operators, evolve_deposition, preparation, machine_profiles. LEARNING_STATUS.json, PARAMETERS.csv",
+      "source_refs": [
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_operators.py",
+          "line": 26
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_operators.py",
+          "line": 66
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_deposition.py",
+          "line": 64
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/evolve_path.py",
+          "line": 978
+        },
+        {
+          "file": "versions/v2.0.12/source/core/learning/preparation.py",
+          "line": 1
+        },
+        {
+          "file": "versions/v2.0.12/source/core/machine/machine_profiles.py",
+          "line": 321
+        }
+      ],
+      "existing_tests": [
+        "versions/v2.0.12/source/core/learning/test_learning_db.py::PreparationTests::test_split_has_no_leakage_and_is_deterministic"
+      ],
+      "fresh_result": {
+        "status": "VALIDATED",
+        "coverage": "Szomszédos leakage guard. Adaptív és modellközi tanulás nem bizonyított.",
+        "evidence": [
+          {
+            "run_id": "T07",
+            "command_id": "evolve",
+            "outcome": "PASS",
+            "matched_tests": [
+              "core.learning.test_learning_db.PreparationTests.test_split_has_no_leakage_and_is_deterministic"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "EXMATH-01",
+      "title": "Térgörbe és ívhossz",
+      "status": "PARTIAL",
+      "implementation_round": 1,
+      "depends_on": [],
+      "math_evidence": [
+        "C02",
+        "B04",
+        "C08"
+      ],
+      "existing": [
+        "M12 curve_length, M13 spanok, PATH Curve5D és M19 polivonal."
+      ],
+      "modify": [
+        "A span- és Curve5D-fogalmak összehangolása a TCP/középvonal explicit, integrálható szerződésével."
+      ],
+      "missing": [
+        "Élő generátor egységes térgörbéje és a deriváltas relatív ívhossz fogyasztója."
+      ],
+      "unverified": [
+        "A teljes E>0 pálya relatív ívhosszának hibabecslése és független összevetése."
+      ],
+      "fresh_test_groups": [
+        "T03",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-02",
+      "title": "Koordinátatranszformáció",
+      "status": "IMPLEMENTED",
+      "implementation_round": 1,
+      "depends_on": [],
+      "math_evidence": [
+        "D02",
+        "D03"
+      ],
+      "existing": [
+        "BuildPlateTransform, ModelPlacement és a profilos Z-világkonvenció."
+      ],
+      "modify": [
+        "Az alkalmazásbeli elágazó bemenetek, centerline/top/TCP és a profilkeretek közös típus- és egységszerződése."
+      ],
+      "missing": [
+        "Egységes keretazonosítók a végponttól a lerakási bizonyítékig."
+      ],
+      "unverified": [
+        "Tényleges szerelési transzformáció és munkadarab-befogás kalibrációja."
+      ],
+      "fresh_test_groups": [
+        "T04",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-03",
+      "title": "Relatív mozgás és extrúzió",
+      "status": "PARTIAL",
+      "implementation_round": 4,
+      "depends_on": [
+        "EXMATH-01",
+        "EXMATH-02",
+        "EXMATH-06",
+        "EXMATH-07",
+        "EXMATH-08"
+      ],
+      "math_evidence": [
+        "B03",
+        "B04",
+        "B05",
+        "D05",
+        "D07"
+      ],
+      "existing": [
+        "M06 állandó bead, M12 változó A integrátor, M20 relatív TCP és M19 fix-folt E."
+      ],
+      "modify": [
+        "Az E növekményt az igazolt végrehajtási interpoláció relatív locusából kell származtatni."
+      ],
+      "missing": [
+        "Forgó asztal E>0 relatív hosszintegrációja, folytonos E(u), volumetrikus hiba- és szinkronkorlát."
+      ],
+      "unverified": [
+        "Különböző orientációjú, változó A-jú pályák anyagmegmaradása modell- és gépszinten."
+      ],
+      "fresh_test_groups": [
+        "T03",
+        "T05",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-04",
+      "title": "Görbület és mintavételezés",
+      "status": "PARTIAL",
+      "implementation_round": 2,
+      "depends_on": [
+        "EXMATH-01"
+      ],
+      "math_evidence": [
+        "A05",
+        "C03"
+      ],
+      "existing": [
+        "M13 második deriváltas helyzetkorlát, line/Bézier/ív mintavétel."
+      ],
+      "modify": [
+        "Pozíció-, orientáció-, anyag- és mozgatásfüggő hibakeret integrálása a mintavételezőbe."
+      ],
+      "missing": [
+        "Általános pályagörbület és szingularitáskezelés. Mesh görbületi fogyasztó."
+      ],
+      "unverified": [
+        "CAD/mesh zaj, törés és inflexió hatása a teljes pálya-hibára."
+      ],
+      "fresh_test_groups": [
+        "T03",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-05",
+      "title": "Szálburkoló térfogat",
+      "status": "PARTIAL",
+      "implementation_round": 4,
+      "depends_on": [
+        "EXMATH-01",
+        "EXMATH-04",
+        "EXMATH-06",
+        "EXMATH-07"
+      ],
+      "math_evidence": [
+        "B02",
+        "B07"
+      ],
+      "existing": [
+        "Rectangular bead OBB, SAT15 és section/slab tartalmazás."
+      ],
+      "modify": [
+        "M06 keresztmetszeti és PATH/M19 ütközési burkoló szerződések igazolt közelítési viszonya."
+      ],
+      "missing": [
+        "Görbült, változó keresztmetszetű és forgó szálak konzervatív söprése, szálillesztése."
+      ],
+      "unverified": [
+        "Keskeny hézagok, nagy görbület és anyagmodell által okozott geometriai hibakorlát."
+      ],
+      "fresh_test_groups": [
+        "T03",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-06",
+      "title": "Lokális szálkoordinátarendszer",
+      "status": "PARTIAL",
+      "implementation_round": 2,
+      "depends_on": [
+        "EXMATH-01",
+        "EXMATH-02"
+      ],
+      "math_evidence": [
+        "B04",
+        "C04"
+      ],
+      "existing": [
+        "M19 [T,W,N] és PATH lokális bead frame, explicit TCP-top."
+      ],
+      "modify": [
+        "Folytonos frame-szállítás bevezetése a kanonikus görbereprezentációba."
+      ],
+      "missing": [
+        "Inflexió, nulladerivált, éles sarok, csatlakozás és átmenet kezelés."
+      ],
+      "unverified": [
+        "Keret orientációja zárt, görbe és többfoltos pályákon."
+      ],
+      "fresh_test_groups": [
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-07",
+      "title": "Orientáció folytonossága",
+      "status": "PARTIAL",
+      "implementation_round": 3,
+      "depends_on": [
+        "EXMATH-02",
+        "EXMATH-06",
+        "EXMATH-08"
+      ],
+      "math_evidence": [
+        "C06",
+        "D05"
+      ],
+      "existing": [
+        "M15 regularizált slope interpoláció, M14 orientációs derivált, meglévő E=0 joint path."
+      ],
+      "modify": [
+        "A M15 law pozícióval és IK-val való közös pályaszerződése, M18/M19 csomóponti normálugrás kezelése."
+      ],
+      "missing": [
+        "Változó normálisú lerakási orientáció, átmeneti C¹/C² feltételek és orientációs mintahatár."
+      ],
+      "unverified": [
+        "Elérhetőség és az anyagoldali geometriai eltérés minden közbülső állapotban."
+      ],
+      "fresh_test_groups": [
+        "T04",
+        "T05",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-08",
+      "title": "Inverz kinematika",
+      "status": "IMPLEMENTED",
+      "implementation_round": 2,
+      "depends_on": [
+        "EXMATH-02"
+      ],
+      "math_evidence": [
+        "D01",
+        "D02",
+        "D04"
+      ],
+      "existing": [
+        "CoreXY, radiális IK/FK, workspace/actuator kapuk, M14 analitikus Jacobian."
+      ],
+      "modify": [
+        "Pontmegoldó profilfüggő láncának folyamatos E>0 q(u) és bizonytalansági interface-be emelése."
+      ],
+      "missing": [
+        "Változó orientációjú teljes pálya IK és követési korlátok."
+      ],
+      "unverified": [
+        "Valós tengely-/teleszkópméret, mechanikai tartalék, gépmodell–hardver egyezés."
+      ],
+      "fresh_test_groups": [
+        "T04"
+      ]
+    },
+    {
+      "task_id": "EXMATH-09",
+      "title": "Tengelydinamika",
+      "status": "MISSING",
+      "implementation_round": 5,
+      "depends_on": [
+        "EXMATH-03",
+        "EXMATH-04",
+        "EXMATH-07",
+        "EXMATH-08"
+      ],
+      "math_evidence": [
+        "B06",
+        "D06"
+      ],
+      "existing": [
+        "dq/du és geometriai joint-interpoláció diagnosztikai alapként."
+      ],
+      "modify": [
+        "Geometriai q(u) összekötése az aktuátordinamikai és extrúziós időmodellel."
+      ],
+      "missing": [
+        "Profilsebesség, gyorsulás, jerk, u(t), CoreXY redundáns korlát, térfogatáram és vezérlőszinkron."
+      ],
+      "unverified": [
+        "Firmware/driver követés, lépésvesztés, terhelt határértékek és anyagátfolyás."
+      ],
+      "fresh_test_groups": []
+    },
+    {
+      "task_id": "EXMATH-10",
+      "title": "Dinamikus modellnövekedés",
+      "status": "PARTIAL",
+      "implementation_round": 5,
+      "depends_on": [
+        "EXMATH-03",
+        "EXMATH-05"
+      ],
+      "math_evidence": [
+        "B07",
+        "E09",
+        "E11"
+      ],
+      "existing": [
+        "M19/M20 időrend, accepted-only commit, bead térindex, evaluator cache identity."
+      ],
+      "modify": [
+        "Egységes material state, szakasz közbeni részleges bead és tartalmi invalidálás a mostani prefixmodell mellé."
+      ],
+      "missing": [
+        "Folytonos elfoglaltsági evolúció változó orientációval, hiteles pending→commit állapot."
+      ],
+      "unverified": [
+        "Forgó dinamikus broad phase teljessége és cache-paritása."
+      ],
+      "fresh_test_groups": [
+        "T05",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-11",
+      "title": "Folytonos ütközésvizsgálat",
+      "status": "PARTIAL",
+      "implementation_round": 6,
+      "depends_on": [
+        "EXMATH-08",
+        "EXMATH-09",
+        "EXMATH-10"
+      ],
+      "math_evidence": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E10",
+        "E11"
+      ],
+      "existing": [
+        "Motion5D géppár-cert, M20 fixed-basis workpiece proof és mintatanú, registry clearance."
+      ],
+      "modify": [
+        "A gép és az időben növekvő workpiece bizonyítékok közös scope-ja, kontaktusszabály és hiányzó párok szigorú kapuja."
+      ],
+      "missing": [
+        "Rotáló modell–fej/híd/váz és pending szál folytonos collision, full coverage és zéró kontaktus kezelése."
+      ],
+      "unverified": [
+        "Komponensmérés, CAD és működő állapot machine envelope, fizikai qualification."
+      ],
+      "fresh_test_groups": [
+        "T05",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-12",
+      "title": "Alátámasztás és gravitáció",
+      "status": "PARTIAL",
+      "implementation_round": 6,
+      "depends_on": [
+        "EXMATH-02",
+        "EXMATH-05",
+        "EXMATH-10"
+      ],
+      "math_evidence": [
+        "F01",
+        "F02",
+        "F03",
+        "F04"
+      ],
+      "existing": [
+        "Planáris capsule proxy, PATH flat support, M19 ugyanazon folt alsó lapfedezet."
+      ],
+      "modify": [
+        "Támasz feltételezések módosítása időben növekvő burkolókra és g_local=Rᵀg_world szerinti terhelésre."
+      ],
+      "missing": [
+        "Nem koplanáris alátámasztás, áthidalás, gravitációs túlnyúlás és tapadási/hőtani szabály."
+      ],
+      "unverified": [
+        "Anyagtól, geometriától és időtől függő nyomtatható határok."
+      ],
+      "fresh_test_groups": [
+        "T02",
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-13",
+      "title": "Szálgráf és függőségek",
+      "status": "PARTIAL",
+      "implementation_round": 7,
+      "depends_on": [
+        "EXMATH-12",
+        "EXMATH-14",
+        "EXMATH-15"
+      ],
+      "math_evidence": [
+        "A06",
+        "C07",
+        "E09",
+        "F01"
+      ],
+      "existing": [
+        "M17 szigetprecedencia, M20 commit/support diagnosztikus élek, PATH műveleti sorrend."
+      ],
+      "modify": [
+        "Precedencia reprezentáció közös bead azonosítókkal, szükséges és elégséges támasz/csatlakozás megkülönböztetésével."
+      ],
+      "missing": [
+        "Funkcionális szálágak, gráfcsomóponti geometriák és függőségi feloldás."
+      ],
+      "unverified": [
+        "Ciklusok, összetett csatlakozások és teljes konfliktusdetektálás."
+      ],
+      "fresh_test_groups": [
+        "T02",
+        "T05",
+        "T06",
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-14",
+      "title": "Modellváz és elágazások",
+      "status": "MISSING",
+      "implementation_round": 1,
+      "depends_on": [],
+      "math_evidence": [
+        "A05",
+        "A06",
+        "A07",
+        "C07"
+      ],
+      "existing": [
+        "Modellazonosság, hálóél-összefüggőség és kontúrciklusok mint alap."
+      ],
+      "modify": [
+        "A meglévő mesh azonosságot és egységszerződést kell átvinni a térfogati reprezentációra."
+      ],
+      "missing": [
+        "Modell SDF/vastagság, mediális tengely, vázgráf, ágak és sugárbecslés."
+      ],
+      "unverified": [
+        "Váz stabilitása vékony fal, üreg, zaj és hálófelbontás esetén."
+      ],
+      "fresh_test_groups": [
+        "T06",
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-15",
+      "title": "Száliránymező",
+      "status": "MISSING",
+      "implementation_round": 2,
+      "depends_on": [
+        "EXMATH-14"
+      ],
+      "math_evidence": [
+        "A04",
+        "C04",
+        "C05",
+        "F05"
+      ],
+      "existing": [
+        "Raszterirányok, egy folt normálisa és lokális T mint korlátozott minták."
+      ],
+      "modify": [
+        "A lokális orientáció és hívói mező elkülönítése, vázhoz illesztve."
+      ],
+      "missing": [
+        "Térbeli vektor/line mező, folytonos követés, elágazás és opcionális 24 stresszmező csatolás."
+      ],
+      "unverified": [
+        "Mezőszingularitás, határfeltétel és lefedő integrálgörbék stabilitása."
+      ],
+      "fresh_test_groups": [
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-16",
+      "title": "Térfogati lefedettség",
+      "status": "PARTIAL",
+      "implementation_round": 8,
+      "depends_on": [
+        "EXMATH-05",
+        "EXMATH-10",
+        "EXMATH-13"
+      ],
+      "math_evidence": [
+        "B07",
+        "F06"
+      ],
+      "existing": [
+        "Bead volumen, slab- és section-tartalmazási ellenőrzés, gyűrűtopológia."
+      ],
+      "modify": [
+        "A szakaszlokális ellenőrzések összekapcsolása az egész modell geometriai hibájával."
+      ],
+      "missing": [
+        "Union és célmesh-metszet, hiány/túlkitöltés és lokális hibamező."
+      ],
+      "unverified": [
+        "Véges felbontás és overlap mellett a térfogatmérő hibakorlátja."
+      ],
+      "fresh_test_groups": [
+        "T06"
+      ]
+    },
+    {
+      "task_id": "EXMATH-17",
+      "title": "Minőségi célfüggvények",
+      "status": "PARTIAL",
+      "implementation_round": 9,
+      "depends_on": [
+        "EXMATH-09",
+        "EXMATH-11",
+        "EXMATH-12",
+        "EXMATH-16",
+        "EXMATH-24"
+      ],
+      "math_evidence": [
+        "G01",
+        "F01",
+        "F02",
+        "F05",
+        "F06"
+      ],
+      "existing": [
+        "EVOLVE-02 mozgáshoz hossz, pozíciótartalék-proxy és fordulás. EVOLVE-03/M17 travel/clearance célok. Anyagőrzés feltétel."
+      ],
+      "modify": [
+        "Skálák és súlyok profil- és bizonyítékfüggő normalizálása, biztonság továbbra is admisszibilitási kapu."
+      ],
+      "missing": [
+        "Fedettség, feszültség, tapadás, idő és átfolyás összemérhető objektívjei."
+      ],
+      "unverified": [
+        "Korreláció a fizikai minőséggel és független trade-off validáció."
+      ],
+      "fresh_test_groups": [
+        "T02",
+        "T06",
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-18",
+      "title": "Genetikai reprezentáció",
+      "status": "PARTIAL",
+      "implementation_round": 10,
+      "depends_on": [
+        "EXMATH-07",
+        "EXMATH-13",
+        "EXMATH-15",
+        "EXMATH-17"
+      ],
+      "math_evidence": [
+        "G02",
+        "C02",
+        "C07"
+      ],
+      "existing": [
+        "EVOLVE-02 E=0 köztes q és pontszám. EVOLVE-03 kontúrvarrat index. M17 sorrend/varrat determinisztikus keresésben."
+      ],
+      "modify": [
+        "A lokális TCP-középvonal, irány, keresztmetszet és kronológia közös, verziózott genomja."
+      ],
+      "missing": [
+        "Változó folt-/térgörbe, h(s), w(s), idő/E és folyamatos 5D lerakási gén."
+      ],
+      "unverified": [
+        "Gének–geometria visszafejtés, azonosság, constraints minden új génhez."
+      ],
+      "fresh_test_groups": [
+        "T03",
+        "T06",
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-19",
+      "title": "Mutáció és keresztezés",
+      "status": "PARTIAL",
+      "implementation_round": 11,
+      "depends_on": [
+        "EXMATH-17",
+        "EXMATH-18"
+      ],
+      "math_evidence": [
+        "G03"
+      ],
+      "existing": [
+        "Waypoint jitter/insert/drop/kombinált és crossover/repair, EVOLVE-03 diszkrét seam operátorok."
+      ],
+      "modify": [
+        "A műveleteket az egységes lerakási genom és függőségi korlátok szerint újrakötni."
+      ],
+      "missing": [
+        "Folytonos bead- és ágmutáció, keresztmetszet-/orientációváltozás és garantáltan értelmezhető crossover."
+      ],
+      "unverified": [
+        "Operátorok hosszú távú eloszlása, elfogadási aránya és független A/B javulása."
+      ],
+      "fresh_test_groups": [
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-20",
+      "title": "Tanulási adatmodell",
+      "status": "IMPLEMENTED",
+      "implementation_round": 1,
+      "depends_on": [],
+      "math_evidence": [
+        "G04"
+      ],
+      "existing": [
+        "SQLite sample rekordok/config ID, eligibility, hibaosztályok és külön EVOLVE-checkpointok/archívumok."
+      ],
+      "modify": [
+        "A bead/folytonos path identitás, mutáció lineage, pontos provenance és cert-scope együttes verziózása."
+      ],
+      "missing": [
+        "Egységes tanulási rekord modell a teljes E>0 folyamatra és hosszú távú validációs eredményekre."
+      ],
+      "unverified": [
+        "Fizikai ground truth, kézi jóváhagyások hitelessége és adatminőség legfrissebb élő tárakban."
+      ],
+      "fresh_test_groups": [
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-21",
+      "title": "Adaptív keresés",
+      "status": "MISSING",
+      "implementation_round": 12,
+      "depends_on": [
+        "EXMATH-19",
+        "EXMATH-20"
+      ],
+      "math_evidence": [
+        "G03",
+        "G04",
+        "G05"
+      ],
+      "existing": [
+        "Szelekció, Pareto elite, fix operator súlyok, javítás/fallback és számlálók."
+      ],
+      "modify": [
+        "Operátoreredményből tanuló külön döntési szabály és jelenlegi statikus baseline összevetése."
+      ],
+      "missing": [
+        "Utólagos hatékonyságmérésből frissített operátorsúly, kontextus, fagyasztott mérési protokoll."
+      ],
+      "unverified": [
+        "L3 javulás lezárt, modell/profil szerint elkülönített ismétlések mellett."
+      ],
+      "fresh_test_groups": [
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-22",
+      "title": "Modellközi validáció",
+      "status": "MISSING",
+      "implementation_round": 13,
+      "depends_on": [
+        "EXMATH-20",
+        "EXMATH-21"
+      ],
+      "math_evidence": [
+        "G04",
+        "G05"
+      ],
+      "existing": [
+        "Exact identity, idegen hash elutasítás és térbeli adatsplit leakage guard."
+      ],
+      "modify": [
+        "A split hatókörének kiterjesztése modellklaszterekre, profilokra és közeli geometriai változatokra."
+      ],
+      "missing": [
+        "Független held-out modellek, tanult policy-on/off baseline, transfer és konfidencia."
+      ],
+      "unverified": [
+        "L4 pozitív transzfer, mintaméret, reprodukálhatóság és geometriacsaládonkénti eredmény."
+      ],
+      "fresh_test_groups": [
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-23",
+      "title": "Gépprofil-optimalizáció",
+      "status": "MISSING",
+      "implementation_round": 14,
+      "depends_on": [
+        "EXMATH-08",
+        "EXMATH-09",
+        "EXMATH-11",
+        "EXMATH-17",
+        "EXMATH-22"
+      ],
+      "math_evidence": [
+        "D02",
+        "D04",
+        "E07",
+        "G05"
+      ],
+      "existing": [
+        "Profilaktiválás és fingerprint, statikus kinematika/clearance kernel és opcionális diagnosztika."
+      ],
+      "modify": [
+        "Geometria, vezérlődátumok, határok és összes validációs cache újraminősítési lánca."
+      ],
+      "missing": [
+        "Mérési bizonytalanságos profilkeresés, idő/ütközés/anyag célok és profiljelöltek minősítése."
+      ],
+      "unverified": [
+        "Fizikai méretek, 400×400 hipotézis és Z 300→400 mozgáskövetése."
+      ],
+      "fresh_test_groups": [
+        "T04",
+        "T05",
+        "T07"
+      ]
+    },
+    {
+      "task_id": "EXMATH-24",
+      "title": "Mechanikai feszültségmező",
+      "status": "MISSING",
+      "implementation_round": 1,
+      "depends_on": [],
+      "math_evidence": [
+        "F02",
+        "F04",
+        "F05"
+      ],
+      "existing": [
+        "Model identity, bead-frame és lerakási geometriák mint adatcsatlakozási alapok."
+      ],
+      "modify": [
+        "Irányfüggő bead-anyag és tapadás paraméterezése a kihasználható geometriára."
+      ],
+      "missing": [
+        "Mechanikai terhelési/peremfeltételek, numerikus stresszmező, főirány, anizotróp kapcsolat."
+      ],
+      "unverified": [
+        "Anyagvizsgálat, terhelési laboradat és mezőérzékenység."
+      ],
+      "fresh_test_groups": [
+        "T06"
+      ]
+    }
+  ],
+  "implementation_rounds": [
+    {
+      "number": 1,
+      "tasks": [
+        "EXMATH-01",
+        "EXMATH-02",
+        "EXMATH-14",
+        "EXMATH-20",
+        "EXMATH-24"
+      ]
+    },
+    {
+      "number": 2,
+      "tasks": [
+        "EXMATH-04",
+        "EXMATH-06",
+        "EXMATH-08",
+        "EXMATH-15"
+      ]
+    },
+    {
+      "number": 3,
+      "tasks": [
+        "EXMATH-07"
+      ]
+    },
+    {
+      "number": 4,
+      "tasks": [
+        "EXMATH-03",
+        "EXMATH-05"
+      ]
+    },
+    {
+      "number": 5,
+      "tasks": [
+        "EXMATH-09",
+        "EXMATH-10"
+      ]
+    },
+    {
+      "number": 6,
+      "tasks": [
+        "EXMATH-11",
+        "EXMATH-12"
+      ]
+    },
+    {
+      "number": 7,
+      "tasks": [
+        "EXMATH-13"
+      ]
+    },
+    {
+      "number": 8,
+      "tasks": [
+        "EXMATH-16"
+      ]
+    },
+    {
+      "number": 9,
+      "tasks": [
+        "EXMATH-17"
+      ]
+    },
+    {
+      "number": 10,
+      "tasks": [
+        "EXMATH-18"
+      ]
+    },
+    {
+      "number": 11,
+      "tasks": [
+        "EXMATH-19"
+      ]
+    },
+    {
+      "number": 12,
+      "tasks": [
+        "EXMATH-21"
+      ]
+    },
+    {
+      "number": 13,
+      "tasks": [
+        "EXMATH-22"
+      ]
+    },
+    {
+      "number": 14,
+      "tasks": [
+        "EXMATH-23"
+      ]
+    }
+  ],
+  "math_evidence_by_status": {
+    "VALIDATED": 9,
+    "PARTIAL": 24,
+    "MISSING": 13,
+    "CONFLICT": 2,
+    "IMPLEMENTED": 3
+  },
+  "task_count_by_status": {
+    "PARTIAL": 14,
+    "IMPLEMENTED": 3,
+    "MISSING": 7
+  }
+}

@@ -1,0 +1,24 @@
+{
+ "per_log": {
+  "slicer_runtime_0024.log": {
+   "UNVERIFIED": 6493,
+   "LIMIT_VIOLATION": 161,
+   "total": 6654
+  },
+  "slicer_runtime_0025.log": {
+   "UNVERIFIED": 9938,
+   "total": 9938
+  },
+  "slicer_runtime_0026.log": {
+   "UNVERIFIED": 7517,
+   "LIMIT_VIOLATION": 38,
+   "total": 7555
+  }
+ },
+ "total_status": {
+  "UNVERIFIED": 23948,
+  "LIMIT_VIOLATION": 199
+ },
+ "repeated_configurations": 5006,
+ "distinct_configurations": 20997
+}

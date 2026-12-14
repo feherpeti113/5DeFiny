@@ -1,0 +1,6 @@
+numpy>=1.24,<2.0
+matplotlib>=3.7,<3.9
+PySide6>=6.5,<6.8
+trimesh>=4.0,<4.7
+pyqtgraph>=0.13,<0.14
+PyOpenGL>=3.1,<4

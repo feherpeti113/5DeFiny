@@ -1,0 +1,137 @@
+"""Rigid build-plate and conservative collision regressions."""
+import unittest
+
+import numpy as np
+import trimesh
+
+try:
+    from .build_plate_transform import BuildPlateTransform
+    from .collision import Aabb, CollisionWorld
+    from .kinematics import MachineSimulator
+except ImportError:
+    from build_plate_transform import BuildPlateTransform
+    from collision import Aabb, CollisionWorld
+    from kinematics import MachineSimulator
+
+
+class BuildPlateTransformTests(unittest.TestCase):
+    def test_transform_uses_explicit_machine_reference(self):
+        machine = MachineSimulator()
+        reference = np.array([12.0, 13.0, 4.0])
+        transform = BuildPlateTransform.from_bed(machine.bed, reference)
+        self.assertTrue(np.allclose(transform.local_to_world([0.0, 0.0, 0.0]),
+                                    reference))
+        self.assertTrue(np.allclose(transform.world_to_local(reference),
+                                    [0.0, 0.0, 0.0]))
+
+    def test_mesh_and_path_share_actuator_derived_transform_at_0_to_20_degrees(self):
+        machine = MachineSimulator()
+        local_mesh = trimesh.creation.box(extents=(4.0, 4.0, 2.0))
+        local_points = np.array([[-2.0, -2.0, 0.0], [2.0, 2.0, 2.0]])
+        for tilt in (0.0, 5.0, 10.0, 15.0, 20.0):
+            machine.bed.set_tilt(tilt, 45.0)
+            transform = machine.build_plate_transform()
+            transformed_mesh = transform.transform_mesh(local_mesh)
+            expected_vertices = transform.local_to_world(local_mesh.vertices)
+            self.assertTrue(np.allclose(transformed_mesh.vertices,
+                                        expected_vertices, atol=1e-9))
+            self.assertTrue(np.allclose(machine.bed.local_to_world(local_points),
+                                        transform.local_to_world(local_points),
+                                        atol=1e-9))
+            self.assertAlmostEqual(transform.tilt_deg, tilt, places=5)
+
+
+class CollisionWorldTests(unittest.TestCase):
+    def test_only_extruding_path_segments_enter_material_index(self):
+        from core.path import PathPoint, PathSegment
+
+        machine = MachineSimulator()
+        world = CollisionWorld()
+        travel = PathSegment('travel', (
+            PathPoint(0, -30.0, 0.0, 8.0),
+            PathPoint(0, 30.0, 0.0, 8.0)), motion_type='TRAVEL',
+            extruding=False)
+        deposited = PathSegment('external_perimeter', (
+            PathPoint(0, -30.0, 0.0, 8.0),
+            PathPoint(0, -28.0, 0.0, 8.0)), extruding=True)
+
+        report = world.check_pose(machine, deposited_segments=[travel, deposited])
+
+        self.assertFalse(any(contact.object_b == 'travel'
+                             for contact in report.contacts))
+
+    def test_future_stl_collision_is_separate_from_deposited_material_collision(self):
+        machine = MachineSimulator()
+        world = CollisionWorld()
+        workpiece = trimesh.creation.box(extents=(4.0, 4.0, 12.0))
+        workpiece.apply_translation([0.0, 0.0, 6.0])
+        report = world.check_pose(machine, future_workpiece=workpiece)
+        self.assertFalse(report.collided)
+        self.assertTrue(report.future_contacts)
+        self.assertFalse(report.collision_boxes)
+        self.assertTrue(report.future_collision_boxes)
+        future_box = report.future_collision_boxes[0]
+        self.assertLessEqual(float(np.ptp(future_box.maximum
+                                          - future_box.minimum)), 12.0)
+        deposited_report = world.check_pose(
+            machine, future_workpiece=workpiece,
+            deposited_points=[np.array([0.0, 0.0, 8.0])])
+        self.assertTrue(deposited_report.collided)
+        self.assertEqual(deposited_report.minimum_distance_mm, 0.0)
+
+    def test_nozzle_contact_is_allowed_but_head_body_contact_is_not(self):
+        machine = MachineSimulator()
+        world = CollisionWorld()
+        allowed = world.check_pose(
+            machine, deposited_points=[np.array([0.0, 0.0, 0.0])])
+        self.assertFalse(allowed.collided)
+        blocked = world.check_pose(
+            machine, deposited_points=[np.array([0.0, 0.0, 8.0])])
+        self.assertTrue(blocked.collided)
+        self.assertTrue(any('heater_block' in contact.kind
+                            for contact in blocked.contacts))
+
+    def test_distant_material_islands_do_not_form_one_false_aabb(self):
+        machine = MachineSimulator()
+        world = CollisionWorld()
+        report = world.check_pose(
+            machine,
+            deposited_segments=[
+                (np.array([-30.0, 0.0, 8.0]),
+                 np.array([-28.0, 0.0, 8.0])),
+                (np.array([28.0, 0.0, 8.0]),
+                 np.array([30.0, 0.0, 8.0])),
+            ])
+        self.assertFalse(report.collided)
+        self.assertEqual(report.contacts, ())
+
+    def test_build_plate_and_machine_structure_collision_is_reported(self):
+        machine = MachineSimulator()
+        world = CollisionWorld(
+            machine_structure_bounds=Aabb(
+                np.array([-20.0, -20.0, -1.0]),
+                np.array([60.0, 60.0, 1.0])))
+        report = world.check_pose(machine)
+        self.assertTrue(report.collided)
+        self.assertTrue(any(contact.kind == 'build_plate_machine_structure'
+                            for contact in report.contacts))
+
+    def test_motion_check_samples_actuator_and_angle_interpolation(self):
+        machine = MachineSimulator()
+        start_motors = machine.bed.motors.copy()
+        start_head = machine.nozzle_position()
+        machine.bed.set_tilt(20.0, 45.0)
+        end_motors = machine.bed.motors.copy()
+        end_head = machine.nozzle_position()
+        machine.bed.motors[:] = start_motors
+        machine.set_head_xy(start_head[0], start_head[1])
+        machine.head.z = start_head[2]
+        report = CollisionWorld().check_motion(
+            machine, start_motors, end_motors, start_head, end_head,
+            sample_distance_mm=1.0, sample_angle_deg=1.0)
+        self.assertGreaterEqual(report.sampled_states, 20)
+        self.assertTrue(np.allclose(machine.bed.motors, end_motors))
+
+
+if __name__ == '__main__':
+    unittest.main()

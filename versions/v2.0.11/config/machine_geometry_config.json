@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.1",
+  "units": "mm",
+  "purpose": "FiveAxis collision and workspace configuration; not a validated machine safety envelope",
+  "input_completeness": "TRUNCATED: the integration_notes list was cut off in the pasted input on 2026-11-21; only its first three entries were received. All other values are unchanged from the input.",
+  "coordinate_convention": {
+    "world_frame": "UNKNOWN_UNVERIFIED",
+    "bed_local_origin": "plate_center",
+    "z_axis_positive_direction": "UNKNOWN_UNVERIFIED",
+    "gantry_z_reference": "gantry_bottom_face_at_z_minus_50_mm_user_confirmed; overall_z_axis_orientation_unverified",
+    "notes": "Current v2.0.8 TriPointBed uses positive actuator extension as negative world Z. Verify mapping in newer source."
+  },
+  "head": {
+    "bounding_box_mm": {
+      "x": 30.0,
+      "y": 50.0,
+      "z": 70.0
+    },
+    "box_reference": "head_xy_center; z_reference_unknown",
+    "nozzle_tip_xy_offset_from_head_center_mm": {
+      "x": 0.0,
+      "y": 0.0
+    },
+    "nozzle_tip_to_head_bottom_distance_mm": 10.0,
+    "nozzle_tip_to_head_bottom_direction": "below_head_bottom",
+    "nozzle_diameter_mm": 0.4,
+    "heater_block": {
+      "bounding_box_mm": {
+        "x": 30.0,
+        "y": 50.0,
+        "z": 70.0
+      },
+      "offset_from_head_frame_mm": null,
+      "same_as_head_bbox_requires_confirmation": true
+    },
+    "nozzle_tip_world_z_relation": "tip_z = head_bottom_z - 10 mm if world Z increases upward; transform according to machine axis convention"
+  },
+  "corexy": {
+    "x_limits_mm": [
+      0.0,
+      420.0
+    ],
+    "y_limits_mm": [
+      0.0,
+      420.0
+    ],
+    "limits_apply_to": "UNKNOWN_VERIFY_HEAD_REFERENCE_POINT_OR_NOZZLE",
+    "head_clearance_mm": 10.0
+  },
+  "bed": {
+    "size_mm": {
+      "x": 400.0,
+      "y": 400.0,
+      "thickness": 5.0
+    },
+    "center_world_mm": {
+      "x": 210.0,
+      "y": 210.0,
+      "z": 0.0
+    },
+    "center_user_description": "explicitly confirmed: X210 Y210",
+    "candidate_center_if_centered_in_420x420_workspace_mm": {
+      "x": 210.0,
+      "y": 210.0
+    },
+    "candidate_center_is_verified": true,
+    "orientation_at_home": "UNKNOWN_UNVERIFIED"
+  },
+  "z_actuators": {
+    "positions_xy_mm": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        400.0,
+        0.0
+      ],
+      [
+        200.0,
+        360.0
+      ]
+    ],
+    "limits_mm": {
+      "min": -50.0,
+      "max": 300.0
+    },
+    "ball_joint_center_z_offset_from_carriage_reference_mm": 20.0,
+    "ball_joint_offset_sign": null,
+    "geometry_model": "three_vertical_carriages_ball_joints_radial_telescopic_links",
+    "telescopes": {
+      "axis_in_bed_plane": true,
+      "points_to_bed_center": true,
+      "length_bounds_mm": null,
+      "unbounded_in_idealized_model": true
+    },
+    "ball_joint_angle_bounds_deg": null,
+    "xy_drift_and_yaw_constraints": "UNRESOLVED",
+    "prior_version_values_require_verification": true
+  },
+  "gantry": {
+    "bounding_box_mm": {
+      "x": 420.0,
+      "y": 20.0,
+      "z": 20.0
+    },
+    "bottom_world_z_mm": -50.0,
+    "xy_pose_or_anchor_mm": null,
+    "motion_attachment": "UNKNOWN_UNVERIFIED",
+    "z_value_coordinate_convention_verified": false,
+    "z_reference_surface": "bottom_face",
+    "bottom_z_is_user_confirmed": true
+  },
+  "frame": {
+    "minimum_clearance_mm": 5.0,
+    "collision_primitives": null
+  },
+  "collision_policy": {
+    "unknown_geometry": "UNKNOWN_NOT_SAFE",
+    "verified_collision": "COLLISION",
+    "outside_limits": "OUT_OF_BOUNDS",
+    "nozzle_contact_exception": "ONLY_INTENDED_CONTACT_REGION",
+    "planned_contact_region": null,
+    "safe_path_requires_swept_volume_check": true
+  },
+  "integration_notes": [
+    "Do not treat this as verified complete collision geometry.",
+    "In old source the gantry state is machine.gantry, printhead position is machine.head and the bed is machine.bed.",
+    "Never replace UNKNOWN with collision-free."
+  ]
+}

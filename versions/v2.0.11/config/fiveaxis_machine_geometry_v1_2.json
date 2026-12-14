@@ -1,0 +1,189 @@
+{
+  "schema_version": "1.2",
+  "units": "mm",
+  "purpose": "FiveAxis collision and workspace configuration; not a validated machine safety envelope",
+  "input_completeness": "TRUNCATED: the pasted v1.2 file ended inside z_actuators.telescopes on 2026-11-21. The remaining z_actuators fields and the gantry, frame, collision_policy and integration_notes sections were not received. The gantry section below is taken from the user's TASK-02.2 instructions (see its _source); the frame section comes from the TASK-02.3 user input of 2026-11-23 (see its _source); collision_policy is intentionally absent.",
+  "coordinate_convention": {
+    "world_frame": "UNKNOWN_UNVERIFIED",
+    "bed_local_origin": "plate_center",
+    "z_axis_positive_direction": "down",
+    "gantry_z_reference": "gantry_bottom_face_z_minus_50_in_world_coordinates",
+    "notes": "User confirmed world Z positive down. Confirm active kinematics transform before switching profiles."
+  },
+  "head": {
+    "bounding_box_mm": {
+      "x": 30.0,
+      "y": 50.0,
+      "z": 70.0
+    },
+    "box_reference": "head_xy_center; physical bottom face along +world_Z; absolute head pose from live CoreXY state",
+    "nozzle_tip_xy_offset_from_head_center_mm": {
+      "x": 0.0,
+      "y": 0.0
+    },
+    "nozzle_tip_to_head_bottom_distance_mm": 10.0,
+    "nozzle_tip_to_head_bottom_direction": "below_head_bottom",
+    "nozzle_diameter_mm": 0.4,
+    "heater_block": {
+      "bounding_box_mm": {
+        "x": 30.0,
+        "y": 50.0,
+        "z": 70.0
+      },
+      "offset_from_head_frame_mm": null,
+      "same_as_head_bbox_requires_confirmation": true
+    },
+    "nozzle_tip_world_z_relation": "tip_z = head_bottom_z + 10 mm (world Z positive down)",
+    "nozzle_tip_world_z_mm": 0.0,
+    "nozzle_tip_world_z_source": "DERIVED 2026-11-22 from the latest logged movement (not part of the received JSON): every pose in logs/slicer_runtime_0064.log has the nozzle tip at model Z 0.0, and run fastcube-20261121T124317Z-1aedbe22 drives Z1=Z2=Z3=0.5 mm for a target 0.5 mm above the level plate, i.e. the bed top meets the tip at actuator home 0. With bed.top_face_world_z_mm_at_home = 0 the tip is at world Z 0."
+  },
+  "corexy": {
+    "x_limits_mm": [
+      0.0,
+      420.0
+    ],
+    "y_limits_mm": [
+      0.0,
+      420.0
+    ],
+    "limits_apply_to": "UNKNOWN_VERIFY_HEAD_REFERENCE_POINT_OR_NOZZLE",
+    "head_clearance_mm": 10.0
+  },
+  "bed": {
+    "size_mm": {
+      "x": 400.0,
+      "y": 400.0,
+      "thickness": 5.0
+    },
+    "center_world_mm": {
+      "x": 210.0,
+      "y": 210.0,
+      "z": 0.0
+    },
+    "center_user_description": "explicitly confirmed: X210 Y210",
+    "candidate_center_if_centered_in_420x420_workspace_mm": {
+      "x": 210.0,
+      "y": 210.0
+    },
+    "candidate_center_is_verified": true,
+    "orientation_at_home": "MACHINE_AXES_ALIGNED_USER_CONFIRMED",
+    "top_face_world_z_mm_at_home": 0.0,
+    "bottom_face_world_z_mm_at_home": 5.0,
+    "plate_top_above_ball_joint_center_mm": 20.0,
+    "plate_top_above_ball_joint_center_source": "MEASURED, user input 2026-11-23 (TASK-02.3): perpendicular distance between the ball-joint centres and the plate top face is 20 mm; with a level plate the joint centres are 20 mm below the top face (world +Z down). Applied along the plate normal, not as a constant world-Z offset.",
+    "task_02_3_home_note": "With the 20 mm joint offset and actuator value = joint centre world Z (z_actuators.z_reference), actuator 0 puts the level plate top at world Z -20 (20 mm above the tip). top_face_world_z_mm_at_home = 0 corresponds to actuator 20. The nozzle_tip_world_z derivation (plate top meets the tip at actuator 0) predates the offset; the tip stays the world Z 0 definition."
+  },
+  "z_actuators": {
+    "positions_xy_mm": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        400.0,
+        0.0
+      ],
+      [
+        200.0,
+        360.0
+      ]
+    ],
+    "limits_mm": {
+      "min": 7.0,
+      "max": 300.0
+    },
+    "z_reference": "ball_joint_center",
+    "geometry_model": "three_vertical_carriages_ball_joints_radial_telescopic_links",
+    "telescopes": {
+      "axis_in_bed_plane": true,
+      "points_to_bed_center": true,
+      "length_bounds_mm": null,
+      "unbounded_in_idealized_model": true
+    },
+    "limits_mm_source": "USER 2026-11-23: min +7 mm (joint centre world Z). Derived from the measured highest level plate top (43 mm below the frame top, 13 mm above the tip) plus the 20 mm joint-to-plate-top offset: -13 + 20 = +7. History: -50 (received v1.2) -> -13 (TASK-02.3, plate top in the joint plane) -> +7. max 300 unchanged (not re-stated)."
+  },
+  "gantry": {
+    "_source": "TASK-02.2 user instructions, 2026-11-21 (not part of the received JSON)",
+    "bounding_box_mm": {
+      "x": 420.0,
+      "y": 20.0,
+      "z": 20.0
+    },
+    "spans_axis": "x",
+    "span_length_mm": 420.0,
+    "travel_axis": "y",
+    "bottom_world_z_mm": -50.0,
+    "z_reference_surface": "bottom_face",
+    "z_value_coordinate_convention_verified": true,
+    "xy_pose_or_anchor_mm": null,
+    "motion_attachment": "moves_along_y_with_head_spans_x",
+    "_source_task_02_6_1": "TASK-02.6.1 user input 2026-11-23 (confirmed physical data): beam long axis Y, travels in X, length 420 mm, cross-section X20 x Z20 mm, symmetric about the machine middle Y line; head is 10 mm towards -X (operator side) of the beam centre line: head_x = beam_x - 10; head local Y on the beam -210 ... +210 mm. Beam end shapes not modelled.",
+    "dimensions_confirmed_by_user": true,
+    "head_offset_from_beam_mm": -10.0,
+    "beam_center_world_mm": 210.0,
+    "beam_center_source": "machine middle X line = frame centre X 210 (user-confirmed frame centre (210, 210), TASK-02.3)",
+    "head_local_limits_mm": [
+      -210.0,
+      210.0
+    ],
+    "head_connection": "derived_envelope_intersection",
+    "head_connection_note": "Head and beam are mechanically joined; their contact is accepted only inside the connection zone = intersection of the head envelope and the beam in the head frame (derived from the configured head box and beam, no invented carriage geometry). Proximity outside the zone is a collision.",
+    "_source_2026_11_24": "USER correction 2026-11-24: the legacy motion is the correct one. Z1-Z2 direction = X, Z1->Z3 direction = Y, Z points down. The beam spans X (fixed in X, length 420 along X, centred on X 210) and moves in Y together with the head; the head runs along the beam in X (-210 ... +210 local = world 0 ... 420). The 20 x 20 mm cross-section, 420 mm length and the 10 mm head offset are kept; the offset now acts on the travel axis Y: head_y = beam_y - 10 (head towards -Y, the Z1-Z2 front side). The earlier Y-spanning beam (TASK-02.6.1 text) was a mis-statement."
+  },
+  "frame": {
+    "_source": "TASK-02.3 user input 2026-11-23 (machine_frame geometriai pontosítás), not part of the received JSON",
+    "profile_count": 12,
+    "profile_cross_section_mm": {
+      "a": 30.0,
+      "b": 30.0
+    },
+    "outer_bounding_box_mm": {
+      "x": 586.0,
+      "y": 586.0,
+      "z": 526.0
+    },
+    "dimension_reference": "outermost profile faces",
+    "dimension_credibility": "MEASURED",
+    "geometry_status": "APPROXIMATE_UNTIL_PROFILE_POSITIONS_MODELED",
+    "end_cut_geometry_modeled": false,
+    "layout": "cuboid_edges: 4 vertical full-height profiles at the corners, 4 X and 4 Y profiles top and bottom between them (structural profiles, not a solid block)",
+    "local_xy_origin": "frame_geometric_center",
+    "local_xy_limits_mm": {
+      "x": [
+        -293.0,
+        293.0
+      ],
+      "y": [
+        -293.0,
+        293.0
+      ]
+    },
+    "world_placement": {
+      "center_xy_world_mm": {
+        "x": 210.0,
+        "y": 210.0
+      },
+      "top_face_world_z_mm": -56.0,
+      "bottom_face_world_z_mm": 470.0,
+      "status": "PLACED: XY centre (210, 210) and Z [-56, 470] world (+Z down) user-given; individual profile positions not verified, so the geometry stays APPROXIMATE.",
+      "center_xy_source": "USER_CONFIRMED 2026-11-23: frame centre = bed centre X210 Y210 (frame world X,Y = [-83, 503])",
+      "z_source": "USER 2026-11-23: frame top face is 43 mm above the highest bed position and 43+13 = 56 mm above the nozzle tip (bed top at home = tip = world Z 0, +Z down): top = -56, bottom = -56 + 526 = 470."
+    }
+  },
+  "collision_clearance": {
+    "_source": "TASK-02.5 user input 2026-11-23: initial structural safety distance for the active v1.2 profile (not part of the received JSON)",
+    "structural_clearance_mm": 5.0,
+    "pair_rule": "max",
+    "pair_rule_note": "The required gap of a part pair is max(clearance_a, clearance_b), not the sum: 5 mm on every part gives a 5 mm pair requirement.",
+    "applies_to": "all_registered_components",
+    "numeric_tolerance_mm": 1e-06,
+    "numeric_tolerance_note": "A pair violates the clearance only if distance < required - tolerance; exactly 5.0 mm (within 1e-6 mm) is accepted.",
+    "planned_contact_pairs": [
+      [
+        "nozzle",
+        "build_plate"
+      ]
+    ],
+    "planned_contact_note": "Planned material-deposition contact of the nozzle tip with the plate is handled separately (nozzle-plate penetration check); the structural clearance does not apply to it. Nozzle/head vs deposited material keeps its own checks."
+  }
+}
